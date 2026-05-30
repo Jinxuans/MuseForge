@@ -552,6 +552,105 @@ describe('callImageApi', () => {
     expect(body.__api_key).toBeUndefined()
   })
 
+  it('uses the same-origin API proxy path for sync custom providers', async () => {
+    vi.stubEnv('VITE_API_PROXY_AVAILABLE', 'true')
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      data: [{ b64_json: 'aW1hZ2U=' }],
+    }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }))
+
+    await callImageApi({
+      settings: {
+        ...DEFAULT_SETTINGS,
+        baseUrl: '',
+        apiKey: 'test-key',
+        apiProxy: true,
+        customProviders: [{
+          id: 'custom-sync',
+          name: 'Custom Sync',
+          template: 'http-image',
+          submit: {
+            path: 'custom/images',
+            method: 'POST',
+            contentType: 'json',
+            body: { model: '$profile.model', prompt: '$prompt' },
+            result: { b64JsonPaths: ['data.*.b64_json'] },
+          },
+        }],
+        profiles: [{
+          ...DEFAULT_SETTINGS.profiles[0],
+          id: 'profile-custom-sync',
+          provider: 'custom-sync',
+          baseUrl: '',
+          apiKey: 'test-key',
+          model: 'model',
+          apiProxy: true,
+        }],
+        activeProfileId: 'profile-custom-sync',
+      },
+      prompt: 'prompt',
+      params: { ...DEFAULT_PARAMS },
+      inputImageDataUrls: [],
+    })
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api-proxy/custom/images',
+      expect.objectContaining({ method: 'POST' }),
+    )
+  })
+
+  it('rejects API proxy for async custom providers', async () => {
+    vi.stubEnv('VITE_API_PROXY_AVAILABLE', 'true')
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'))
+
+    await expect(callImageApi({
+      settings: {
+        ...DEFAULT_SETTINGS,
+        baseUrl: '',
+        apiKey: 'test-key',
+        apiProxy: true,
+        customProviders: [{
+          id: 'custom-async-proxy',
+          name: 'Custom Async Proxy',
+          template: 'http-image',
+          submit: {
+            path: 'images/generations',
+            method: 'POST',
+            contentType: 'json',
+            body: { model: '$profile.model', prompt: '$prompt' },
+            taskIdPath: 'task_id',
+          },
+          poll: {
+            path: 'images/tasks/{task_id}',
+            method: 'GET',
+            intervalSeconds: 1,
+            statusPath: 'status',
+            successValues: ['SUCCESS'],
+            failureValues: ['FAILURE'],
+            result: { b64JsonPaths: ['data.*.b64_json'] },
+          },
+        }],
+        profiles: [{
+          ...DEFAULT_SETTINGS.profiles[0],
+          id: 'profile-custom-async-proxy',
+          provider: 'custom-async-proxy',
+          baseUrl: '',
+          apiKey: 'test-key',
+          model: 'model',
+          apiProxy: true,
+        }],
+        activeProfileId: 'profile-custom-async-proxy',
+      },
+      prompt: 'prompt',
+      params: { ...DEFAULT_PARAMS },
+      inputImageDataUrls: [],
+    })).rejects.toThrow('异步任务的自定义服务商')
+
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('routes image edits through the Go same-origin relay and forwards relay options as form fields', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       if (String(input).startsWith('data:')) return new Response(new Blob(['image'], { type: 'image/png' }))

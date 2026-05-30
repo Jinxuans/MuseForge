@@ -39,6 +39,7 @@ import {
 import {
   ADD_CUSTOM_PROVIDER_VALUE,
   getImportedProfileFromMergedSettings,
+  isProfileApiProxyEligible,
   isPristineNewOpenAIProfile,
   normalizeSettingsDraftForCommit,
 } from './profileSettingsHelpers'
@@ -84,12 +85,14 @@ export default function SettingsModal() {
   const apiProxyAvailable = isApiProxyAvailable(apiProxyConfig)
   const apiProxyLocked = isApiProxyLocked(apiProxyConfig)
   const activeProfile = draft.profiles.find((profile) => profile.id === draft.activeProfileId) ?? draft.profiles[0] ?? getActiveApiProfile(draft)
-  const directApiAccessEnabled = activeProfile.provider === 'openai' && !!activeProfile.directApiAccess
-  const apiProxyChecked = directApiAccessEnabled && (apiProxyLocked || activeProfile.apiProxy)
-  const apiProxyEnabled = apiProxyAvailable && activeProfile.provider === 'openai' && apiProxyChecked
   const activeProviderIsOpenAICompatible = isOpenAICompatibleProvider(draft, activeProfile.provider)
   const activeProviderUsesApiUrl = activeProviderIsOpenAICompatible || activeProfile.provider === 'fal'
   const activeCustomProvider = draft.customProviders.find((provider) => provider.id === activeProfile.provider)
+  const directApiAccessEnabled = activeProfile.provider === 'openai' && !!activeProfile.directApiAccess
+  const activeProfileApiProxyEligible = isProfileApiProxyEligible(draft, activeProfile)
+  const activeProfileCanUseApiProxy = activeProfileApiProxyEligible && (activeProfile.provider !== 'openai' || directApiAccessEnabled)
+  const apiProxyChecked = activeProfileCanUseApiProxy && (apiProxyLocked || activeProfile.apiProxy)
+  const apiProxyEnabled = apiProxyAvailable && activeProfileCanUseApiProxy && apiProxyChecked
   const defaultProviderOrder = ['openai', 'fal', ...draft.customProviders.map(p => p.id)]
   const providerOrder = draft.providerOrder || defaultProviderOrder
 
@@ -140,7 +143,7 @@ export default function SettingsModal() {
       ...displaySettings,
       profiles: displaySettings.profiles.map((profile) => ({
         ...profile,
-        apiProxy: profile.provider === 'openai' && apiProxyAvailable
+        apiProxy: isProfileApiProxyEligible(displaySettings, profile) && apiProxyAvailable
           ? (apiProxyLocked || profile.apiProxy)
           : false,
       })),
@@ -580,10 +583,10 @@ export default function SettingsModal() {
                 activeProviderUsesApiUrl={activeProviderUsesApiUrl}
                 activeProviderIsOpenAICompatible={activeProviderIsOpenAICompatible}
                 directApiAccessEnabled={directApiAccessEnabled}
-                apiProxyAvailable={apiProxyAvailable}
                 apiProxyLocked={apiProxyLocked}
                 apiProxyChecked={apiProxyChecked}
                 apiProxyEnabled={apiProxyEnabled}
+                apiProxyControlVisible={apiProxyAvailable && activeProfileCanUseApiProxy}
                 showApiKey={showApiKey}
                 timeoutInput={timeoutInput}
                 profileImportUrlTooltipVisible={profileImportUrlTooltipVisible}

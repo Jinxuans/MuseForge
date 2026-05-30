@@ -34,10 +34,10 @@ type ApiSettingsTabProps = {
   activeProviderUsesApiUrl: boolean
   activeProviderIsOpenAICompatible: boolean
   directApiAccessEnabled: boolean
-  apiProxyAvailable: boolean
   apiProxyLocked: boolean
   apiProxyChecked: boolean
   apiProxyEnabled: boolean
+  apiProxyControlVisible: boolean
   showApiKey: boolean
   timeoutInput: string
   profileImportUrlTooltipVisible: boolean
@@ -89,10 +89,10 @@ export default function ApiSettingsTab({
   activeProviderUsesApiUrl,
   activeProviderIsOpenAICompatible,
   directApiAccessEnabled,
-  apiProxyAvailable,
   apiProxyLocked,
   apiProxyChecked,
   apiProxyEnabled,
+  apiProxyControlVisible,
   showApiKey,
   timeoutInput,
   profileImportUrlTooltipVisible,
@@ -339,10 +339,12 @@ export default function ApiSettingsTab({
               <span className="text-yellow-600 dark:text-yellow-500">已开启代理，实际请求目标由部署端决定，此处设置被忽略。</span>
             ) : activeProfile.provider === 'fal' ? (
               <span>默认使用 <code className="bg-gray-100 dark:bg-white/[0.06] px-1 py-0.5 rounded">{DEFAULT_FAL_BASE_URL}</code>；填写自定义地址时将作为 fal.ai 代理 URL。</span>
-            ) : activeProfile.directApiAccess ? (
+            ) : activeProfile.provider === 'openai' && activeProfile.directApiAccess ? (
               <span>浏览器将直接请求该地址，仅建议调试时开启。</span>
-            ) : (
+            ) : activeProfile.provider === 'openai' ? (
               <span>默认由本地 Go <code className="bg-gray-100 dark:bg-white/[0.06] px-1 py-0.5 rounded">/v1</code> 转发到该地址；Network 只会请求当前站点。</span>
+            ) : (
+              <span>浏览器将直接请求该地址；开启代理后由部署端代理转发。</span>
             )}
           </div>
         </label>
@@ -369,10 +371,10 @@ export default function ApiSettingsTab({
         </div>
       )}
 
-      {apiProxyAvailable && activeProfile.provider === 'openai' && directApiAccessEnabled && (
+      {apiProxyControlVisible && (
         <div className="block">
           <div className="mb-1.5 flex items-center justify-between">
-            <span className="block text-sm text-gray-600 dark:text-gray-300">开发代理</span>
+            <span className="block text-sm text-gray-600 dark:text-gray-300">{activeProfile.provider === 'openai' ? '开发代理' : 'API 代理'}</span>
             <button
               type="button"
               onClick={() => {
@@ -388,7 +390,11 @@ export default function ApiSettingsTab({
             </button>
           </div>
           <div data-selectable-text className="text-xs text-gray-500 dark:text-gray-500">
-            {apiProxyLocked ? '当前部署已锁定开发代理为开启，API URL 设置会被忽略。' : '仅用于浏览器直连调试时解决跨域限制；默认 Go 转发链路不需要开启。'}
+            {apiProxyLocked
+              ? '当前部署已锁定代理为开启，API URL 设置会被忽略。'
+              : activeProfile.provider === 'openai'
+              ? '仅用于浏览器直连调试时解决跨域限制；默认 Go 转发链路不需要开启。'
+              : '同步自定义服务商可通过部署端代理隐藏真实上游地址；异步任务配置不支持。'}
           </div>
         </div>
       )}

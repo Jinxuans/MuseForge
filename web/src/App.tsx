@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect } from 'react'
 import { initStore } from './store'
 import { useStore } from './store'
 import { buildSettingsFromUrlParams, clearUrlSettingParams, hasUrlSettingParams } from './lib/urlSettings'
+import { mergeImportedSettings } from './lib/apiProfiles'
+import { getCustomProviderConfigUrl, loadCustomProviderSettingsFromUrl } from './lib/customProviderConfigUrl'
 import { useDockerApiUrlMigrationNotice } from './hooks/useDockerApiUrlMigrationNotice'
 import Header from './components/Header'
 import SearchBar from './components/SearchBar'
@@ -23,6 +25,8 @@ const ShareToSquareModal = lazy(() => import('./features/square/components/Share
 const SupportPromptModal = lazy(() => import('./components/SupportPromptModal'))
 const PromptLibraryDrawer = lazy(() => import('./components/PromptLibraryDrawer'))
 const MoveCategoryModal = lazy(() => import('./components/MoveCategoryModal'))
+
+let customProviderConfigUrlImportStarted = false
 
 function AppModeFallback() {
   return (
@@ -60,6 +64,20 @@ export default function App() {
       const nextSearch = searchParams.toString()
       const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`
       window.history.replaceState(null, '', nextUrl)
+    }
+
+    const customProviderConfigUrl = getCustomProviderConfigUrl()
+    if (customProviderConfigUrl && !customProviderConfigUrlImportStarted) {
+      customProviderConfigUrlImportStarted = true
+      void loadCustomProviderSettingsFromUrl(customProviderConfigUrl)
+        .then((importedSettings) => {
+          if (!importedSettings) return
+          const state = useStore.getState()
+          state.setSettings(mergeImportedSettings(state.settings, importedSettings))
+        })
+        .catch((error) => {
+          console.warn('Failed to import custom provider config URL:', error)
+        })
     }
 
     initStore()

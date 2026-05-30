@@ -7,6 +7,7 @@ import {
   DEFAULT_RESPONSES_MODEL,
   DEFAULT_SETTINGS,
   findEquivalentApiProfile,
+  isOpenAICompatibleProvider,
   normalizeSettings,
   normalizeStreamPartialImages,
 } from '../../../lib/apiProfiles'
@@ -84,13 +85,29 @@ export function getDefaultModelForMode(apiMode: AppSettings['apiMode']) {
   return apiMode === 'responses' ? DEFAULT_RESPONSES_MODEL : DEFAULT_IMAGES_MODEL
 }
 
+export function isAsyncCustomProvider(provider: CustomProviderDefinition | null | undefined) {
+  return Boolean(provider?.poll || provider?.submit.taskIdPath || provider?.editSubmit?.taskIdPath)
+}
+
+export function isProfileApiProxyEligible(settings: AppSettings, profile: ApiProfile) {
+  if (!isOpenAICompatibleProvider(settings, profile.provider)) return false
+  const customProvider = settings.customProviders.find((provider) => provider.id === profile.provider)
+  return !isAsyncCustomProvider(customProvider)
+}
+
 export function normalizeSettingsDraftForCommit(nextDraft: AppSettings, options: {
   apiProxyAvailable: boolean
   apiProxyLocked: boolean
 }) {
   const normalizedProfiles = nextDraft.profiles.map((profile) => {
+    const nextApiProxy = isProfileApiProxyEligible(nextDraft, profile) && options.apiProxyAvailable
+      ? (options.apiProxyLocked || profile.apiProxy)
+      : false
+    const shouldKeepEmptyBaseUrl = profile.provider !== 'fal' && nextApiProxy && !profile.baseUrl.trim()
     const normalizedBaseUrl = profile.provider === 'fal'
       ? profile.baseUrl.trim().replace(/\/+$/, '') || DEFAULT_FAL_BASE_URL
+      : shouldKeepEmptyBaseUrl
+      ? ''
       : normalizeBaseUrl(profile.baseUrl.trim() || DEFAULT_SETTINGS.baseUrl)
     const defaultModel = profile.provider === 'fal' ? DEFAULT_FAL_MODEL : getDefaultModelForMode(profile.apiMode)
     return {
@@ -99,7 +116,7 @@ export function normalizeSettingsDraftForCommit(nextDraft: AppSettings, options:
       baseUrl: normalizedBaseUrl,
       model: profile.model.trim() || defaultModel,
       timeout: Number(profile.timeout) || DEFAULT_SETTINGS.timeout,
-      apiProxy: profile.provider === 'openai' && options.apiProxyAvailable ? (options.apiProxyLocked || profile.apiProxy) : false,
+      apiProxy: nextApiProxy,
       directApiAccess: profile.provider === 'openai' ? profile.directApiAccess : false,
       codexCli: profile.provider === 'openai' ? profile.codexCli : false,
       streamImages: profile.provider === 'openai' ? profile.streamImages : false,

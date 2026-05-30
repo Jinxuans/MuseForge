@@ -14,6 +14,7 @@ import type {
   ReferenceImageEditAction,
 } from '../types'
 import { DEFAULT_AGENT_MAX_TOOL_ROUNDS, DEFAULT_STREAM_PARTIAL_IMAGES } from '../types'
+import { shouldUseApiProxy } from './devProxy'
 import { readRuntimeEnv } from './runtimeEnv'
 
 export const DEFAULT_TOKFLUX_BASE_URL = 'https://api.tokenflux.cloud/v1'
@@ -616,7 +617,7 @@ export function getActiveApiProfile(settings: Partial<AppSettings> | unknown): A
 
 export function validateApiProfile(profile: ApiProfile): string | null {
   if (!profile.name.trim()) return '缺少名称'
-  if (profile.provider !== 'fal' && !profile.baseUrl.trim()) return '缺少 API URL'
+  if (profile.provider !== 'fal' && !profile.baseUrl.trim() && !shouldUseApiProxy(profile.apiProxy)) return '缺少 API URL'
   if (!profile.serverProfileId && !profile.apiKey.trim() && !isSameOriginMuseForgeRelay(profile.baseUrl)) return '缺少 API Key'
   if (!profile.model.trim()) return '缺少模型 ID'
   return null
