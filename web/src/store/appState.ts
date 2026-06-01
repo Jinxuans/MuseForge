@@ -3,6 +3,7 @@ import type {
   AppMode,
   AppSettings,
   CategoryConfig,
+  FavoriteCollection,
   InputImage,
   MaskDraft,
   PromptLibraryItem,
@@ -105,6 +106,26 @@ export interface CollectionState {
   deleteCategory: (id: string) => void
   moveCategoryTaskIds: string[] | null
   setMoveCategoryTaskIds: (ids: string[] | null) => void
+  favoriteCollections: FavoriteCollection[]
+  setFavoriteCollections: (collections: FavoriteCollection[]) => void
+  defaultFavoriteCollectionId: string | null
+  setDefaultFavoriteCollectionId: (id: string | null) => void
+  activeFavoriteCollectionId: string | null
+  setActiveFavoriteCollectionId: (id: string | null) => void
+  favoritePickerTaskIds: string[] | null
+  openFavoritePicker: (taskIds: string[]) => void
+  closeFavoritePicker: () => void
+  manageFavoriteCollectionsOpen: boolean
+  openManageFavoriteCollections: () => void
+  closeManageFavoriteCollections: () => void
+  selectedFavoriteCollectionIds: string[]
+  setSelectedFavoriteCollectionIds: (ids: string[] | ((prev: string[]) => string[])) => void
+  toggleFavoriteCollectionSelection: (id: string, force?: boolean) => void
+  clearFavoriteCollectionSelection: () => void
+  createFavoriteCollection: (name: string) => string | null
+  renameFavoriteCollection: (id: string, name: string) => void
+  deleteFavoriteCollection: (id: string, deleteTasks?: boolean) => Promise<void>
+  updateTasksFavoriteCollections: (taskIds: string[], collectionIds: string[]) => Promise<void>
 }
 
 export interface PromptLibraryState {

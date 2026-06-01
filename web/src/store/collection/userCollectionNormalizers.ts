@@ -1,4 +1,7 @@
-import type { CategoryConfig, PromptLibraryItem } from '../../types'
+import type { CategoryConfig, FavoriteCollection, PromptLibraryItem, TaskRecord } from '../../types'
+
+export const ALL_FAVORITES_COLLECTION_ID = '__all_favorites__'
+export const DEFAULT_FAVORITE_COLLECTION_ID = 'default-favorite-collection'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
@@ -51,8 +54,97 @@ export function normalizePromptLibrary(value: unknown): PromptLibraryItem[] {
     .filter((item): item is PromptLibraryItem => item != null)
 }
 
+export function createDefaultFavoriteCollection(now = Date.now()): FavoriteCollection {
+  return {
+    id: DEFAULT_FAVORITE_COLLECTION_ID,
+    name: '默认收藏夹',
+    createdAt: now,
+    updatedAt: now,
+  }
+}
+
+export function normalizeFavoriteCollectionName(value: string) {
+  return value.trim().replace(/\s+/g, ' ').slice(0, 40)
+}
+
+export function normalizeFavoriteCollections(value: unknown): FavoriteCollection[] {
+  if (!Array.isArray(value)) return [createDefaultFavoriteCollection()]
+  const used = new Set<string>()
+  const normalized = value
+    .map((item): FavoriteCollection | null => {
+      if (!isRecord(item) || typeof item.id !== 'string' || !item.id.trim()) return null
+      const id = item.id.trim()
+      if (id === ALL_FAVORITES_COLLECTION_ID || used.has(id)) return null
+      used.add(id)
+      const name = normalizeFavoriteCollectionName(typeof item.name === 'string' ? item.name : '')
+      const createdAt = typeof item.createdAt === 'number' ? item.createdAt : Date.now()
+      return {
+        id,
+        name: name || '未命名收藏夹',
+        createdAt,
+        updatedAt: typeof item.updatedAt === 'number' ? item.updatedAt : createdAt,
+      }
+    })
+    .filter((item): item is FavoriteCollection => item != null)
+
+  return ensureDefaultFavoriteCollection(normalized)
+}
+
+export function ensureDefaultFavoriteCollection(collections: FavoriteCollection[]) {
+  if (collections.some((collection) => collection.id === DEFAULT_FAVORITE_COLLECTION_ID)) return collections
+  return [createDefaultFavoriteCollection(), ...collections]
+}
+
+export function resolveDefaultFavoriteCollectionId(collections: FavoriteCollection[], preferredId: unknown) {
+  return typeof preferredId === 'string' && collections.some((collection) => collection.id === preferredId)
+    ? preferredId
+    : collections[0]?.id ?? null
+}
+
+export function createFavoriteCollectionListItem(id: string, name: string, now = Date.now()): FavoriteCollection | null {
+  const trimmed = normalizeFavoriteCollectionName(name)
+  if (!trimmed) return null
+  return { id, name: trimmed, createdAt: now, updatedAt: now }
+}
+
+export function normalizeFavoriteCollectionIds(ids: unknown, collections: FavoriteCollection[]) {
+  if (!Array.isArray(ids)) return []
+  const validIds = new Set(collections.map((collection) => collection.id))
+  return Array.from(new Set(ids.map(String).filter((id) => validIds.has(id) && id !== ALL_FAVORITES_COLLECTION_ID)))
+}
+
+export function getTaskFavoriteCollectionIds(
+  task: TaskRecord,
+  collections: FavoriteCollection[],
+  defaultFavoriteCollectionId: string | null,
+) {
+  const ids = normalizeFavoriteCollectionIds(task.favoriteCollectionIds, collections)
+  if (ids.length > 0) return ids
+  return task.isFavorite && defaultFavoriteCollectionId ? [defaultFavoriteCollectionId] : []
+}
+
+export function applyFavoriteCollectionIdsToTask(task: TaskRecord, collectionIds: string[]): TaskRecord {
+  return {
+    ...task,
+    favoriteCollectionIds: collectionIds,
+    isFavorite: collectionIds.length > 0,
+  }
+}
+
+export function normalizeTaskFavoriteState(
+  task: TaskRecord,
+  collections: FavoriteCollection[],
+  defaultFavoriteCollectionId: string | null,
+) {
+  return applyFavoriteCollectionIdsToTask(task, getTaskFavoriteCollectionIds(task, collections, defaultFavoriteCollectionId))
+}
+
 export function mergeCategoryLists(existing: CategoryConfig[], imported: unknown, uncategorizedCategoryId: string) {
   return normalizeCategories([...existing, ...normalizeCategories(imported, uncategorizedCategoryId)], uncategorizedCategoryId)
+}
+
+export function mergeFavoriteCollectionLists(existing: FavoriteCollection[], imported: unknown) {
+  return normalizeFavoriteCollections([...existing, ...normalizeFavoriteCollections(imported)])
 }
 
 export function mergePromptLibraryLists(existing: PromptLibraryItem[], imported: unknown) {

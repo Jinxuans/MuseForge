@@ -25,6 +25,9 @@ const ShareToSquareModal = lazy(() => import('./features/square/components/Share
 const SupportPromptModal = lazy(() => import('./components/SupportPromptModal'))
 const PromptLibraryDrawer = lazy(() => import('./components/PromptLibraryDrawer'))
 const MoveCategoryModal = lazy(() => import('./components/MoveCategoryModal'))
+const FavoriteCollectionsModule = lazy(() => import('./components/FavoriteCollections').then((mod) => ({ default: mod.FavoriteCollectionsView })))
+const FavoriteCollectionPickerModal = lazy(() => import('./components/FavoriteCollections').then((mod) => ({ default: mod.FavoriteCollectionPickerModal })))
+const ManageFavoriteCollectionsModal = lazy(() => import('./components/FavoriteCollections').then((mod) => ({ default: mod.ManageFavoriteCollectionsModal })))
 
 let customProviderConfigUrlImportStarted = false
 
@@ -49,6 +52,10 @@ export default function App() {
   const showPromptLibrary = useStore((s) => s.showPromptLibrary)
   const moveCategoryTaskIds = useStore((s) => s.moveCategoryTaskIds)
   const maskEditorImageId = useStore((s) => s.maskEditorImageId)
+  const filterFavorite = useStore((s) => s.filterFavorite)
+  const activeFavoriteCollectionId = useStore((s) => s.activeFavoriteCollectionId)
+  const favoritePickerTaskIds = useStore((s) => s.favoritePickerTaskIds)
+  const manageFavoriteCollectionsOpen = useStore((s) => s.manageFavoriteCollectionsOpen)
   useDockerApiUrlMigrationNotice()
   useGlobalClickSuppression()
 
@@ -106,7 +113,7 @@ export default function App() {
           <main data-home-main data-drag-select-surface className="pb-48">
             <div className="safe-area-x max-w-7xl mx-auto">
               <SearchBar />
-              <TaskGrid />
+              {filterFavorite && !activeFavoriteCollectionId ? <FavoriteCollectionsModule /> : <TaskGrid />}
             </div>
           </main>
         )}
@@ -120,6 +127,8 @@ export default function App() {
         {shareToSquareTarget && <ShareToSquareModal />}
         {showPromptLibrary && <PromptLibraryDrawer />}
         {moveCategoryTaskIds?.length ? <MoveCategoryModal /> : null}
+        {favoritePickerTaskIds && <FavoriteCollectionPickerModal />}
+        {manageFavoriteCollectionsOpen && <ManageFavoriteCollectionsModal />}
         {maskEditorImageId && <MaskEditorModal />}
       </Suspense>
       <ConfirmDialog />

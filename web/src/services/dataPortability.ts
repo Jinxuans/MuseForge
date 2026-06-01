@@ -1,4 +1,4 @@
-import type { AgentConversation, AppSettings, CategoryConfig, ExportData, PromptLibraryItem, TaskRecord } from '../types'
+import type { AgentConversation, AppSettings, CategoryConfig, ExportData, FavoriteCollection, PromptLibraryItem, TaskRecord } from '../types'
 import { clearAgentConversations, clearImages, clearServerAssets, clearTasks, getAllImages, getAllServerAssets, getAllTasks, getImageThumbnail, putImage, putImageThumbnail, putServerAsset } from '../lib/db'
 import { clearCachedServerAssets } from '../lib/backendAssets'
 import { getPersistableAgentConversations, normalizeAgentConversations } from '../store/agent/agentConversationPersistence'
@@ -23,6 +23,8 @@ export type DataExportContext = {
   settings: AppSettings
   agentConversations: AgentConversation[]
   categories: CategoryConfig[]
+  favoriteCollections: FavoriteCollection[]
+  defaultFavoriteCollectionId: string | null
   promptLibrary: PromptLibraryItem[]
 }
 
@@ -113,6 +115,8 @@ export async function createExportDataZip(ctx: DataExportContext, options: Expor
   if (options.exportConfig) manifest.settings = sanitizeSettingsForExport(ctx.settings)
   if (options.exportConfig || options.exportTasks) {
     manifest.categories = ctx.categories
+    manifest.favoriteCollections = ctx.favoriteCollections
+    manifest.defaultFavoriteCollectionId = ctx.defaultFavoriteCollectionId
     manifest.promptLibrary = ctx.promptLibrary
   }
   if (options.exportTasks) {

@@ -8,7 +8,6 @@ import {
   removeTask,
   restoreTasksFromTrash,
   reuseConfig,
-  updateTaskInStore,
   useStore,
 } from '../store'
 import type { TaskRecord } from '../types'
@@ -25,6 +24,7 @@ export default function TaskContextMenu() {
   const tasks = useStore((s) => s.tasks)
   const setDetailTaskId = useStore((s) => s.setDetailTaskId)
   const setMoveCategoryTaskIds = useStore((s) => s.setMoveCategoryTaskIds)
+  const openFavoritePicker = useStore((s) => s.openFavoritePicker)
   const setShareToSquareTarget = useStore((s) => s.setShareToSquareTarget)
   const setConfirmDialog = useStore((s) => s.setConfirmDialog)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -117,8 +117,8 @@ export default function TaskContextMenu() {
           分享到广场
         </MenuButton>
       )}
-      <MenuButton onClick={() => run((item) => updateTaskInStore(item.id, { isFavorite: !item.isFavorite }))}>
-        {task.isFavorite ? '取消收藏' : '收藏记录'}
+      <MenuButton onClick={() => run((item) => openFavoritePicker([item.id]))}>
+        {task.isFavorite ? '编辑收藏夹' : '收藏任务'}
       </MenuButton>
       {!task.deletedAt && (
         <MenuButton onClick={() => run((item) => setMoveCategoryTaskIds([item.id]))}>移动分类</MenuButton>

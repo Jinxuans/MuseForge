@@ -15,6 +15,7 @@ import { runAgentRoundStateMachine } from './agentRoundStateMachine'
 import { createAgentRoundTaskBridge } from './agentRoundTaskBridge'
 import type { AppState } from '../appState'
 import { genId } from '../shared'
+import { showBrowserNotification } from '../../lib/browserNotification'
 
 type AgentRoundExecutionState = Pick<
   AppState,
@@ -23,6 +24,7 @@ type AgentRoundExecutionState = Pick<
   | 'agentConversations'
   | 'showToast'
   | 'setTaskStreamPreview'
+  | 'settings'
 >
 
 type AgentRoundExecutionActionsDeps = {
@@ -182,7 +184,13 @@ export function createAgentRoundExecutionActions({
         ),
       )
 
-      getState().showToast(outputIds.length > 0 ? 'Agent 已生成图片' : 'Agent 已回复', 'success')
+      const completionMessage = outputIds.length > 0 ? 'Agent 已生成图片' : 'Agent 已回复'
+      getState().showToast(completionMessage, 'success')
+      if (getState().settings.taskCompletionNotification) {
+        showBrowserNotification('Agent 任务完成', {
+          body: outputIds.length > 0 ? `Agent 已生成 ${outputIds.length} 张图片。` : 'Agent 已完成回复。',
+        })
+      }
     } catch (err) {
       if (controller.signal.aborted) {
         if (markAgentRoundStopped(conversationId, roundId)) {

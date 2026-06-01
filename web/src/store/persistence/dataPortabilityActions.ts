@@ -11,7 +11,7 @@ import {
 } from '../../services/dataPortability'
 import { createStoredInputImageFromFile, createStoredInputImageFromUrl } from '../images/fileData'
 import { mergeImportedAgentConversations } from '../agent/agentConversationPersistence'
-import { mergeCategoryLists, mergePromptLibraryLists } from '../collection/userCollectionNormalizers'
+import { createDefaultFavoriteCollection, mergeCategoryLists, mergeFavoriteCollectionLists, mergePromptLibraryLists, resolveDefaultFavoriteCollectionId } from '../collection/userCollectionNormalizers'
 import type { AppState } from '../appState'
 
 export type ClearOptions = ClearDataOptions
@@ -30,6 +30,8 @@ type DataPortabilityState = Pick<
   | 'settings'
   | 'agentConversations'
   | 'categories'
+  | 'favoriteCollections'
+  | 'defaultFavoriteCollectionId'
   | 'promptLibrary'
   | 'addInputImage'
 >
@@ -69,6 +71,12 @@ export function createDataPortabilityActions({
           activeAgentConversationId: null,
           categories: [],
           activeCategoryId: 'all',
+          favoriteCollections: [createDefaultFavoriteCollection()],
+          defaultFavoriteCollectionId: createDefaultFavoriteCollection().id,
+          activeFavoriteCollectionId: null,
+          favoritePickerTaskIds: null,
+          manageFavoriteCollectionsOpen: false,
+          selectedFavoriteCollectionIds: [],
           taskView: 'gallery',
           supportPromptOpen: false,
           supportPromptSkippedForImportedData: false,
@@ -89,8 +97,8 @@ export function createDataPortabilityActions({
 
     async exportData(options: ExportOptions = { exportConfig: true, exportTasks: true }) {
       try {
-        const { settings, agentConversations, categories, promptLibrary } = getState()
-        const { blob, fileName } = await createExportDataZip({ settings, agentConversations, categories, promptLibrary }, options)
+        const { settings, agentConversations, categories, favoriteCollections, defaultFavoriteCollectionId, promptLibrary } = getState()
+        const { blob, fileName } = await createExportDataZip({ settings, agentConversations, categories, favoriteCollections, defaultFavoriteCollectionId, promptLibrary }, options)
         const url = URL.createObjectURL(blob)
         const a = document.createElement('a')
         a.href = url
@@ -132,6 +140,11 @@ export function createDataPortabilityActions({
         if (options.importConfig || options.importTasks) {
           setState((state) => ({
             categories: mergeCategoryLists(state.categories ?? [], data.categories ?? [], uncategorizedCategoryId),
+            favoriteCollections: mergeFavoriteCollectionLists(state.favoriteCollections ?? [], data.favoriteCollections ?? []),
+            defaultFavoriteCollectionId: resolveDefaultFavoriteCollectionId(
+              mergeFavoriteCollectionLists(state.favoriteCollections ?? [], data.favoriteCollections ?? []),
+              data.defaultFavoriteCollectionId ?? state.defaultFavoriteCollectionId,
+            ),
             promptLibrary: mergePromptLibraryLists(state.promptLibrary, data.promptLibrary ?? []),
           }))
         }

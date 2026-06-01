@@ -1,4 +1,5 @@
 import { ensureImageCached } from '../store'
+import { zipSync } from 'fflate'
 
 const MIME_EXTENSIONS: Record<string, string> = {
   'image/png': 'png',
@@ -10,6 +11,11 @@ const MIME_EXTENSIONS: Record<string, string> = {
 export interface DownloadImagesResult {
   successCount: number
   failCount: number
+}
+
+export interface DownloadImageZipEntry {
+  imageId: string
+  fileName: string
 }
 
 export function formatExportFileTime(date: Date): string {
@@ -43,6 +49,43 @@ export async function downloadImageIds(imageIds: string[], fileNameBase = 'image
   return { successCount, failCount }
 }
 
+export async function downloadImageEntriesAsZip(entries: DownloadImageZipEntry[], zipFileNameBase = 'images'): Promise<DownloadImagesResult> {
+  if (entries.length === 0) return { successCount: 0, failCount: 0 }
+
+  let successCount = 0
+  let failCount = 0
+  const zipFiles: Record<string, Uint8Array | [Uint8Array, { mtime: Date }]> = {}
+  const usedNames = new Set<string>()
+
+  for (const entry of entries) {
+    try {
+      const blob = await getImageBlob(entry.imageId)
+      const extension = getBlobExtension(blob)
+      const baseName = sanitizeFileNamePart(entry.fileName) || 'image'
+      let fileName = `${baseName}.${extension}`
+      let index = 2
+      while (usedNames.has(fileName)) {
+        fileName = `${baseName}-${index}.${extension}`
+        index++
+      }
+      usedNames.add(fileName)
+      zipFiles[fileName] = [new Uint8Array(await blob.arrayBuffer()), { mtime: new Date() }]
+      successCount++
+    } catch (err) {
+      console.error(err)
+      failCount++
+    }
+  }
+
+  if (successCount > 0) {
+    const zipped = zipSync(zipFiles, { level: 6 })
+    const buffer = zipped.buffer.slice(zipped.byteOffset, zipped.byteOffset + zipped.byteLength) as ArrayBuffer
+    triggerDownload(new Blob([buffer], { type: 'application/zip' }), `${sanitizeFileNamePart(zipFileNameBase) || 'images'}.zip`)
+  }
+
+  return { successCount, failCount }
+}
+
 async function getImageBlob(imageIdOrUrl: string): Promise<Blob> {
   let src = imageIdOrUrl
   if (!imageIdOrUrl.startsWith('data:') && !imageIdOrUrl.startsWith('http://') && !imageIdOrUrl.startsWith('https://')) {
@@ -67,6 +110,10 @@ function triggerDownload(blob: Blob, fileName: string) {
 
 function getBlobExtension(blob: Blob): string {
   return MIME_EXTENSIONS[blob.type.toLowerCase()] ?? blob.type.split('/')[1] ?? 'png'
+}
+
+export function sanitizeFileNamePart(value: string) {
+  return value.trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').slice(0, 80)
 }
 
 function delay(ms: number) {

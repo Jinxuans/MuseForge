@@ -1,10 +1,11 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
-import { useStore, reuseConfig, editOutputs, moveTasksToTrash, removeTask, restoreTasksFromTrash, updateTaskInStore, showCodexCliPrompt, getCodexCliPromptKey, retryTask } from '../store'
+import { useStore, reuseConfig, editOutputs, moveTasksToTrash, removeTask, restoreTasksFromTrash, showCodexCliPrompt, getCodexCliPromptKey, retryTask } from '../store'
 import { useCloseOnEscape } from '../hooks/useCloseOnEscape'
 import { usePreventBackgroundScroll } from '../hooks/usePreventBackgroundScroll'
 import { useTooltip } from '../hooks/useTooltip'
 import { dismissAllTooltips } from '../lib/tooltipDismiss'
 import { isAgentTaskPromptPending } from '../lib/taskPromptDisplay'
+import { replaceImageMentionsForApi } from '../lib/promptImageMentions'
 import { CloseIcon, CodeIcon, CopyIcon, DownloadIcon, LinkIcon } from '../shared/ui/icons'
 
 import ViewportTooltip from '../shared/ui/ViewportTooltip'
@@ -26,6 +27,7 @@ export default function DetailModal() {
   const setMaskEditorImageId = useStore((s) => s.setMaskEditorImageId)
   const setConfirmDialog = useStore((s) => s.setConfirmDialog)
   const setShareToSquareTarget = useStore((s) => s.setShareToSquareTarget)
+  const openFavoritePicker = useStore((s) => s.openFavoritePicker)
   const showToast = useStore((s) => s.showToast)
   const settings = useStore((s) => s.settings)
   const taskView = useStore((s) => s.taskView)
@@ -113,7 +115,8 @@ export default function DetailModal() {
   const outputLen = task.outputImages?.length || 0
   const currentActualParams = currentOutputImageId ? task.actualParamsByImage?.[currentOutputImageId] : undefined
   const currentRevisedPrompt = currentOutputImageId ? task.revisedPromptByImage?.[currentOutputImageId]?.trim() : ''
-  const showRevisedPrompt = Boolean(currentRevisedPrompt && currentRevisedPrompt !== task.prompt.trim())
+  const promptSentToApi = replaceImageMentionsForApi(task.prompt, task.inputImageIds.length).trim()
+  const showRevisedPrompt = Boolean(currentRevisedPrompt && currentRevisedPrompt !== promptSentToApi)
   const codexCliPromptKey = getCodexCliPromptKey(settings)
   const hasHandledPromptWarning = settings.codexCli || dismissedCodexCliPrompts.includes(codexCliPromptKey)
   const taskProvider = task.apiProvider
@@ -173,7 +176,7 @@ export default function DetailModal() {
   }
 
   const handleToggleFavorite = () => {
-    updateTaskInStore(task.id, { isFavorite: !task.isFavorite })
+    openFavoritePicker([task.id])
   }
 
   const handleCopyError = async () => {

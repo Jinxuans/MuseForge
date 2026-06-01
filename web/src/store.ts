@@ -30,12 +30,19 @@ import type { ExportOptions } from './services/dataPortability'
 import type { AppState, SettingsTab } from './store/appState'
 import { migratePersistedState } from './store/persistence/persistedState'
 import { UNCATEGORIZED_CATEGORY_ID } from './lib/categories'
+import {
+  getTaskFavoriteCollectionIds as getTaskFavoriteCollectionIdsFromCollections,
+} from './store/collection/userCollectionNormalizers'
 export { migratePersistedState } from './store/persistence/persistedState'
 export { ensureImageCached, ensureImageThumbnailCached, getCachedImage, subscribeImageThumbnail } from './store/images/imageCache'
 export { getErrorToastMessage } from './store/errorMessages'
 export { deleteAgentRoundFromConversation, getActiveAgentRounds, getAgentBranchLeafId, getAgentRoundPath, getAgentSiblingRounds, remapAgentRoundMentionsForPathChange } from './store/agent/agentRounds'
 export { cleanStaleAgentInputDrafts } from './store/agent/agentInputDrafts'
 export { getCodexCliPromptKey, getTaskApiProfile, markInterruptedOpenAIRunningTasks } from './store/tasks/taskDomain'
+export {
+  ALL_FAVORITES_COLLECTION_ID,
+  DEFAULT_FAVORITE_COLLECTION_ID,
+} from './store/collection/userCollectionNormalizers'
 export { canCancelQueuedServerTask } from './store/tasks/backendTaskExecution'
 export type { AppState, SettingsTab } from './store/appState'
 export type { ClearOptions, ImportOptions } from './store/persistence/dataPortabilityActions'
@@ -65,6 +72,11 @@ const taskStoreUpdates = createTaskStoreUpdates({
 const skipSupportPromptForImportedData = taskStoreUpdates.skipSupportPromptForImportedData
 const showSupportPromptForExistingLocalData = taskStoreUpdates.showSupportPromptForExistingLocalData
 export const updateTaskInStore = taskStoreUpdates.updateTaskInStore
+
+export function getTaskFavoriteCollectionIds(task: TaskRecord) {
+  const state = useStore.getState()
+  return getTaskFavoriteCollectionIdsFromCollections(task, state.favoriteCollections, state.defaultFavoriteCollectionId)
+}
 
 const taskCleanupActions = createStoreTaskCleanupActions({
   deleteImage,

@@ -1,5 +1,5 @@
 import type { TaskRecord } from '../../types'
-import { cancelQueuedServerTask, retryTask, updateTaskInStore } from '../../store'
+import { cancelQueuedServerTask, retryTask, useStore } from '../../store'
 import { CloseIcon, EditIcon, FavoriteIcon, RefreshIcon, RestoreIcon, ShareIcon, TrashIcon } from '../../shared/ui/icons'
 import TaskActionButton from './TaskActionButton'
 
@@ -24,6 +24,7 @@ export default function TaskActionStrip({
   onDelete,
   onShareToSquare,
 }: TaskActionStripProps) {
+  const openFavoritePicker = useStore((s) => s.openFavoritePicker)
   return (
     <div
       data-tag-scroll-area
@@ -53,10 +54,8 @@ export default function TaskActionStrip({
         </TaskActionButton>
       )}
       <TaskActionButton
-        tooltip={task.isFavorite ? '取消收藏' : '收藏记录'}
-        onClick={() =>
-          updateTaskInStore(task.id, { isFavorite: !task.isFavorite })
-        }
+        tooltip={task.isFavorite ? '编辑收藏夹' : '收藏任务'}
+        onClick={() => openFavoritePicker([task.id])}
         className={`p-1.5 rounded-md transition ${
           task.isFavorite
             ? 'text-yellow-400 hover:bg-yellow-50 dark:hover:bg-yellow-500/10'

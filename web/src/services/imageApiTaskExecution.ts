@@ -125,7 +125,7 @@ export async function saveImageApiTaskSuccess(
     return acc
   }, {}) : undefined
   const promptWasRevised = Boolean(shouldStoreRevisedPrompts && result.revisedPrompts?.some(
-    (revisedPrompt) => revisedPrompt?.trim() && revisedPrompt.trim() !== task.prompt.trim(),
+    (revisedPrompt) => revisedPrompt?.trim() && revisedPrompt.trim() !== replaceImageMentionsForApi(task.prompt, task.inputImageIds.length).trim(),
   ))
   const hasRevisedPromptValue = Boolean(shouldStoreRevisedPrompts && result.revisedPrompts?.some((revisedPrompt) => revisedPrompt?.trim()))
 
@@ -154,6 +154,7 @@ export async function saveImageApiTaskSuccess(
     customRecoverable: false,
   })
   ctx.showToast(`生成完成，共 ${outputIds.length} 张图片`, 'success')
+  ctx.notifyTaskCompletion('图像生成完成', `生成完成，共 ${outputIds.length} 张图片。`)
 
   return {
     saved: true,

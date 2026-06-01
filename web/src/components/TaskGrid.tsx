@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, useEffect } from 'react'
-import { useStore, reuseConfig, editOutputs, moveTasksToTrash, removeTask } from '../store'
+import { ALL_FAVORITES_COLLECTION_ID, getTaskFavoriteCollectionIds, useStore, reuseConfig, editOutputs, moveTasksToTrash, removeTask } from '../store'
 import { UNCATEGORIZED_CATEGORY_ID } from '../lib/categories'
 import TaskCard from './TaskCard'
 
@@ -8,6 +8,7 @@ export default function TaskGrid() {
   const searchQuery = useStore((s) => s.searchQuery)
   const filterStatus = useStore((s) => s.filterStatus)
   const filterFavorite = useStore((s) => s.filterFavorite)
+  const activeFavoriteCollectionId = useStore((s) => s.activeFavoriteCollectionId)
   const taskView = useStore((s) => s.taskView)
   const activeCategoryId = useStore((s) => s.activeCategoryId)
   const setDetailTaskId = useStore((s) => s.setDetailTaskId)
@@ -36,7 +37,10 @@ export default function TaskGrid() {
     const q = searchQuery.trim().toLowerCase()
     
     return sorted.filter((t) => {
-      if (filterFavorite && !t.isFavorite) return false
+      if (filterFavorite) {
+        if (!t.isFavorite) return false
+        if (activeFavoriteCollectionId && activeFavoriteCollectionId !== ALL_FAVORITES_COLLECTION_ID && !getTaskFavoriteCollectionIds(t).includes(activeFavoriteCollectionId)) return false
+      }
       if (taskView === 'trash') {
         if (!t.deletedAt) return false
       } else if (t.deletedAt) {
@@ -52,7 +56,7 @@ export default function TaskGrid() {
       const paramStr = JSON.stringify(t.params).toLowerCase()
       return prompt.includes(q) || paramStr.includes(q)
     })
-  }, [tasks, searchQuery, filterStatus, filterFavorite, taskView, activeCategoryId])
+  }, [tasks, searchQuery, filterStatus, filterFavorite, activeFavoriteCollectionId, taskView, activeCategoryId])
 
   const handleDelete = (task: typeof tasks[0]) => {
     if (taskView !== 'trash') {

@@ -107,6 +107,7 @@ export async function executeBackendTask(
   const { outputIds } = await saveBackendTaskOutputs(ctx, taskId, task, latest)
   const outputCount = outputIds.length || getTaskOutputAssets(latest).length
   ctx.showToast(`生成完成，共 ${outputCount} 张图片`, 'success')
+  ctx.notifyTaskCompletion('图像生成完成', `生成完成，共 ${outputCount} 张图片。`)
 }
 
 export async function cancelQueuedBackendTask(ctx: TaskExecutionContext, task: TaskRecord) {

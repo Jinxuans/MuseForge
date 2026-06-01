@@ -13,4 +13,5 @@ export type TaskExecutionContext = {
   setTaskStreamPreview: (taskId: string, image?: string, requestIndex?: number) => void
   persistTaskStreamPartialImage: (taskId: string, dataUrl: string) => Promise<unknown> | unknown
   showToast: (message: string, type?: 'info' | 'success' | 'error') => void
+  notifyTaskCompletion: (title: string, body: string) => void
 }

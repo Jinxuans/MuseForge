@@ -30,6 +30,7 @@ export async function completeRecoveredFalTask(
     elapsed: Date.now() - task.createdAt,
   })
   ctx.showToast(`fal.ai 任务已恢复，共 ${outputIds.length} 张图片`, 'success')
+  ctx.notifyTaskCompletion('图像生成完成', `fal.ai 任务已恢复，共 ${outputIds.length} 张图片。`)
 }
 
 export async function completeRecoveredCustomTask(
@@ -58,4 +59,5 @@ export async function completeRecoveredCustomTask(
     elapsed: Date.now() - task.createdAt,
   })
   ctx.showToast(`自定义异步任务已恢复，共 ${outputIds.length} 张图片`, 'success')
+  ctx.notifyTaskCompletion('图像生成完成', `自定义异步任务已恢复，共 ${outputIds.length} 张图片。`)
 }

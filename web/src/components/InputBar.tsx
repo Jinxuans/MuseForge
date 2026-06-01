@@ -175,6 +175,7 @@ export default function InputBar() {
     resetMentionMenu,
     setPrompt,
     textareaRef,
+    heightSignal: `${isMobile}:${mobileCollapsed}`,
   })
   const atImageMentions = useAtImageMentions({
     activeAgentConversation,
@@ -389,6 +390,7 @@ export default function InputBar() {
             onSelect={handleSelect}
             placeholder={promptPlaceholder}
             prompt={prompt}
+            mobileCollapsed={mobileCollapsed}
             showAtImageMenu={atImageMentions.showAtImageMenu}
             textareaRef={textareaRef}
           />

@@ -3,6 +3,7 @@ import type { TaskCleanupContext } from '../../services/taskCleanup'
 import type { TaskExecutionContext } from '../../services/taskExecutionContext'
 import type { StoredImage, TaskRecord } from '../../types'
 import type { AppState } from '../appState'
+import { showBrowserNotification } from '../../lib/browserNotification'
 
 type StoreSetState = (patch: Partial<AppState> | ((state: AppState) => Partial<AppState>)) => void
 
@@ -44,6 +45,10 @@ export function createTaskExecutionContextFactory({
       setTaskStreamPreview: (taskId, image, requestIndex) => getState().setTaskStreamPreview(taskId, image, requestIndex),
       persistTaskStreamPartialImage,
       showToast: (message, type = 'info') => getState().showToast(message, type),
+      notifyTaskCompletion: (title, body) => {
+        if (!getState().settings.taskCompletionNotification) return
+        showBrowserNotification(title, { body })
+      },
     }
   }
 }

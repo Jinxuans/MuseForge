@@ -18,6 +18,7 @@ type UsePromptEditorArgs = {
   resetMentionMenu: () => void
   setPrompt: (prompt: string) => void
   textareaRef: RefObject<HTMLDivElement | null>
+  heightSignal?: unknown
 }
 
 function escapeMentionText(text: string) {
@@ -33,6 +34,7 @@ export function usePromptEditor({
   resetMentionMenu,
   setPrompt,
   textareaRef,
+  heightSignal,
 }: UsePromptEditorArgs) {
   const prevHeightRef = useRef(42)
   const isUserInputRef = useRef(false)
@@ -52,7 +54,7 @@ export function usePromptEditor({
 
   const insertPromptTextAtSelection = useCallback((text: string) => {
     const el = textareaRef.current
-    if (el) {
+    if (el && !text.includes('\n')) {
       el.focus()
       if (document.execCommand('insertText', false, text)) {
         syncPromptFromContentEditable()
@@ -173,8 +175,27 @@ export function usePromptEditor({
   }, [inputImages, prompt, textareaRef])
 
   useEffect(() => {
+    const el = textareaRef.current
+    if (!el) return
+    const last = el.lastChild
+    const hasSentinel = last instanceof HTMLBRElement && last.dataset.sentinelBr === 'true'
+    const needSentinel = prompt.endsWith('\n')
+    if (needSentinel && !hasSentinel) {
+      const br = document.createElement('br')
+      br.dataset.sentinelBr = 'true'
+      el.appendChild(br)
+    } else if (!needSentinel && hasSentinel) {
+      last.remove()
+    }
+  }, [inputImages, prompt, textareaRef])
+
+  useEffect(() => {
     adjustTextareaHeight()
   }, [adjustTextareaHeight, inputImages, prompt])
+
+  useEffect(() => {
+    adjustTextareaHeight()
+  }, [adjustTextareaHeight, heightSignal])
 
   useEffect(() => {
     const handleSelectionChange = () => {

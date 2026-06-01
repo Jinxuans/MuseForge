@@ -1,7 +1,7 @@
 import { emptyTrash, useStore, type AppState } from '../store'
 import { UNCATEGORIZED_CATEGORY_ID } from '../lib/categories'
 import Select from '../shared/ui/Select'
-import { FavoriteIcon, SearchIcon } from '../shared/ui/icons'
+import { ChevronLeftIcon, FavoriteIcon, FolderIcon, SearchIcon } from '../shared/ui/icons'
 
 export default function SearchBar() {
   const searchQuery = useStore((s) => s.searchQuery)
@@ -10,6 +10,9 @@ export default function SearchBar() {
   const setFilterStatus = useStore((s) => s.setFilterStatus)
   const filterFavorite = useStore((s) => s.filterFavorite)
   const setFilterFavorite = useStore((s) => s.setFilterFavorite)
+  const activeFavoriteCollectionId = useStore((s) => s.activeFavoriteCollectionId)
+  const setActiveFavoriteCollectionId = useStore((s) => s.setActiveFavoriteCollectionId)
+  const openManageFavoriteCollections = useStore((s) => s.openManageFavoriteCollections)
   const taskView = useStore((s) => s.taskView)
   const setTaskView = useStore((s) => s.setTaskView)
   const categories = useStore((s) => s.categories)
@@ -27,6 +30,14 @@ export default function SearchBar() {
   }
   const activeCategory = categories.find((category) => category.id === activeCategoryId)
   const trashCount = tasks.filter((task) => task.deletedAt).length
+  const inCollectionOverview = filterFavorite && !activeFavoriteCollectionId
+  const handleFavoriteClick = () => {
+    if (activeFavoriteCollectionId) {
+      setActiveFavoriteCollectionId(null)
+      return
+    }
+    setFilterFavorite(!filterFavorite)
+  }
 
   return (
     <div data-no-drag-select className="mt-6 mb-4 flex flex-col gap-3">
@@ -98,16 +109,25 @@ export default function SearchBar() {
       <div className="flex gap-3">
       <div className="flex gap-2 flex-shrink-0 z-20">
         <button
-          onClick={() => setFilterFavorite(!filterFavorite)}
+          onClick={handleFavoriteClick}
           className={`p-2.5 rounded-xl border transition-all ${
             filterFavorite
               ? 'border-yellow-400 bg-yellow-50 dark:bg-yellow-500/10 text-yellow-500'
               : 'border-gray-200 dark:border-white/[0.08] bg-white dark:bg-gray-900 text-gray-400 hover:bg-gray-50 dark:hover:bg-white/[0.06]'
           }`}
-          title={filterFavorite ? '取消只看收藏' : '只看收藏'}
+          title={activeFavoriteCollectionId ? '返回收藏夹' : filterFavorite ? '退出收藏夹视图' : '收藏夹'}
         >
-          <FavoriteIcon className="w-5 h-5" filled={filterFavorite} />
+          {activeFavoriteCollectionId ? <ChevronLeftIcon className="w-5 h-5" /> : <FavoriteIcon className="w-5 h-5" filled={filterFavorite} />}
         </button>
+        {inCollectionOverview && (
+          <button
+            onClick={openManageFavoriteCollections}
+            className="p-2.5 rounded-xl border border-gray-200 bg-white text-gray-400 transition-all hover:bg-gray-50 hover:text-gray-600 dark:border-white/[0.08] dark:bg-gray-900 dark:hover:bg-white/[0.06] dark:hover:text-gray-300"
+            title="管理收藏夹"
+          >
+            <FolderIcon className="w-5 h-5" />
+          </button>
+        )}
         <div className="relative w-28">
           <Select
             value={filterStatus}
@@ -128,7 +148,7 @@ export default function SearchBar() {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           type="text"
-          placeholder="搜索提示词、参数..."
+          placeholder={inCollectionOverview ? '搜索收藏夹名称...' : '搜索提示词、参数...'}
           className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 dark:border-white/[0.08] bg-white dark:bg-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 transition"
         />
       </div>

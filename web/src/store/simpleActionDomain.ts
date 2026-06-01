@@ -46,7 +46,9 @@ export function createFilterStatusState(filterStatus: AppState['filterStatus']) 
 }
 
 export function createFilterFavoriteState(filterFavorite: boolean) {
-  return { filterFavorite }
+  return filterFavorite
+    ? { filterFavorite, selectedTaskIds: [] }
+    : { filterFavorite, activeFavoriteCollectionId: null, selectedTaskIds: [], selectedFavoriteCollectionIds: [] }
 }
 
 export function createTaskViewState(taskView: AppState['taskView']) {

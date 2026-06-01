@@ -1,5 +1,6 @@
 import type { AppSettings } from '../../../types'
 import Select from '../../../shared/ui/Select'
+import { requestBrowserNotificationPermission, type BrowserNotificationPermissionResult } from '../../../lib/browserNotification'
 
 interface GeneralSettingsTabProps {
   draft: AppSettings
@@ -40,6 +41,32 @@ function SettingsToggle({
 }
 
 export default function GeneralSettingsTab({ draft, onCommitSettings }: GeneralSettingsTabProps) {
+  const showNotificationPermissionMessage = (result: Exclude<BrowserNotificationPermissionResult, { ok: true }>) => {
+    if (result.reason === 'unsupported') {
+      window.alert('当前浏览器不支持系统通知。')
+    } else if (result.reason === 'insecure') {
+      window.alert('系统通知需要在 HTTPS 或 localhost 环境下使用。')
+    } else if (result.reason === 'denied') {
+      window.alert('浏览器已拒绝通知权限，请在浏览器站点权限中重新开启。')
+    } else {
+      window.alert('未获得通知权限，暂时无法开启系统通知。')
+    }
+  }
+
+  const toggleTaskCompletionNotification = async () => {
+    if (draft.taskCompletionNotification) {
+      onCommitSettings({ ...draft, taskCompletionNotification: false })
+      return
+    }
+
+    const result = await requestBrowserNotificationPermission()
+    if (result.ok) {
+      onCommitSettings({ ...draft, taskCompletionNotification: true })
+    } else {
+      showNotificationPermissionMessage(result)
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="hidden sm:block">
@@ -58,7 +85,27 @@ export default function GeneralSettingsTab({ draft, onCommitSettings }: GeneralS
           </div>
         </div>
         <div data-selectable-text className="text-xs text-gray-500 dark:text-gray-500">
-          选择 Enter 提交时，使用 Shift + Enter 换行；否则直接 Enter 换行。
+          选择 {navigator.userAgent.includes('Mac') ? 'Cmd + Enter' : 'Ctrl + Enter'} 时，Enter 换行；选择 Enter 时，Shift + Enter 换行。
+        </div>
+      </div>
+
+      <div className="sm:hidden">
+        <div className="mb-1 flex items-center justify-between gap-3">
+          <span className="block text-sm text-gray-600 dark:text-gray-300">任务提交方式</span>
+          <div className="w-36">
+            <Select
+              value={draft.enterSubmit ? 'enter' : 'button'}
+              onChange={(val) => onCommitSettings({ ...draft, enterSubmit: val === 'enter' })}
+              options={[
+                { label: '发送按钮', value: 'button' },
+                { label: '回车/发送按钮', value: 'enter' },
+              ]}
+              className="w-full px-3 py-1.5 rounded-xl border border-gray-200/60 dark:border-white/[0.08] bg-white/50 dark:bg-white/[0.03] hover:bg-white dark:hover:bg-white/[0.06] text-xs transition-all duration-200 shadow-sm text-gray-700 dark:text-gray-200 outline-none"
+            />
+          </div>
+        </div>
+        <div data-selectable-text className="text-xs text-gray-500 dark:text-gray-500">
+          选择回车/发送按钮时，回车可提交；否则仅使用发送按钮提交。
         </div>
       </div>
 
@@ -109,6 +156,13 @@ export default function GeneralSettingsTab({ draft, onCommitSettings }: GeneralS
         label="成功任务仍然展示重试按钮"
         description="开启后，即使任务成功生成，也会在任务卡片和详情页显示重试按钮。"
         onChange={() => onCommitSettings({ ...draft, alwaysShowRetryButton: !draft.alwaysShowRetryButton })}
+      />
+
+      <SettingsToggle
+        checked={draft.taskCompletionNotification}
+        label="任务完成后发送系统通知"
+        description="开启后，画廊模式图像生成完成、Agent 模式回复结束时，会发送浏览器系统通知。浏览器可能会请求通知权限或默认拒绝，请查看相关提示。"
+        onChange={() => { void toggleTaskCompletionNotification() }}
       />
 
       <SettingsToggle

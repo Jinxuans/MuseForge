@@ -45,6 +45,13 @@ export interface CategoryConfig {
   createdAt: number
 }
 
+export interface FavoriteCollection {
+  id: string
+  name: string
+  createdAt: number
+  updatedAt: number
+}
+
 export interface PromptLibraryItem {
   id: string
   title: string
@@ -139,6 +146,8 @@ export interface TaskRecord {
   elapsed: number | null
   /** 是否收藏 */
   isFavorite?: boolean
+  /** 归属收藏夹 ID 列表 */
+  favoriteCollectionIds?: string[]
   /** 来源模式：画廊 / Agent */
   sourceMode?: AppMode
   /** Agent 对话 ID */
@@ -208,6 +217,8 @@ export interface ExportData {
   tasks?: TaskRecord[]
   agentConversations?: AgentConversation[]
   categories?: CategoryConfig[]
+  favoriteCollections?: FavoriteCollection[]
+  defaultFavoriteCollectionId?: string | null
   promptLibrary?: PromptLibraryItem[]
   /** imageId → 图片信息 */
   imageFiles?: Record<string, {

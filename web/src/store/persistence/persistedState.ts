@@ -12,7 +12,12 @@ import {
   normalizeAgentInputDraftsByKey,
 } from '../agent/agentInputDrafts'
 import { getPersistableAgentConversations, normalizeAgentConversations, stripPersistedAgentConversations } from '../agent/agentConversationPersistence'
-import { normalizeCategories as normalizeCategoriesValue, normalizePromptLibrary } from '../collection/userCollectionNormalizers'
+import {
+  normalizeCategories as normalizeCategoriesValue,
+  normalizeFavoriteCollections,
+  normalizePromptLibrary,
+  resolveDefaultFavoriteCollectionId,
+} from '../collection/userCollectionNormalizers'
 
 export type PersistedStateOptions = {
   includeAgentConversations: boolean
@@ -43,6 +48,8 @@ export function getPersistedState(state: AppState, options: Pick<PersistedStateO
     dismissedCodexCliPrompts: state.dismissedCodexCliPrompts,
     categories: state.categories,
     activeCategoryId: state.activeCategoryId,
+    favoriteCollections: state.favoriteCollections,
+    defaultFavoriteCollectionId: state.defaultFavoriteCollectionId,
     taskView: state.taskView,
     promptLibrary: state.promptLibrary,
     appMode: state.appMode,
@@ -89,6 +96,11 @@ export function mergePersistedState(persistedState: unknown, currentState: AppSt
     (persisted.activeCategoryId === options.uncategorizedCategoryId || categories.some((category) => category.id === persisted.activeCategoryId))
     ? persisted.activeCategoryId
     : 'all'
+  const favoriteCollections = normalizeFavoriteCollections(persisted.favoriteCollections ?? currentState.favoriteCollections)
+  const defaultFavoriteCollectionId = resolveDefaultFavoriteCollectionId(
+    favoriteCollections,
+    persisted.defaultFavoriteCollectionId ?? currentState.defaultFavoriteCollectionId,
+  )
   const taskView: TaskView = persisted.taskView === 'trash' ? 'trash' : 'gallery'
   const galleryInputDraft = settings.persistInputOnRestart
     ? normalizeAgentInputDraft(persisted.galleryInputDraft ?? {
@@ -123,6 +135,12 @@ export function mergePersistedState(persistedState: unknown, currentState: AppSt
     appMode,
     categories,
     activeCategoryId,
+    favoriteCollections,
+    defaultFavoriteCollectionId,
+    activeFavoriteCollectionId: null,
+    favoritePickerTaskIds: null,
+    manageFavoriteCollectionsOpen: false,
+    selectedFavoriteCollectionIds: [],
     taskView,
     promptLibrary: normalizePromptLibrary(persisted.promptLibrary),
     showPromptLibrary: false,

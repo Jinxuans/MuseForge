@@ -14,6 +14,7 @@ export function useBatchSelectionToolbar() {
   const taskView = useStore((s) => s.taskView)
   const activeCategoryId = useStore((s) => s.activeCategoryId)
   const setMoveCategoryTaskIds = useStore((s) => s.setMoveCategoryTaskIds)
+  const openFavoritePicker = useStore((s) => s.openFavoritePicker)
   const setConfirmDialog = useStore((s) => s.setConfirmDialog)
   const showToast = useStore((s) => s.showToast)
 
@@ -52,6 +53,10 @@ export function useBatchSelectionToolbar() {
     const selectedTasks = tasks.filter((task) => selectedTaskIds.includes(task.id))
     const allFavorite = selectedTasks.length > 0 && selectedTasks.every((task) => task.isFavorite)
     const newFavoriteState = !allFavorite
+    if (newFavoriteState) {
+      openFavoritePicker(selectedTaskIds)
+      return
+    }
     setConfirmDialog({
       title: newFavoriteState ? '批量收藏' : '批量取消收藏',
       message: newFavoriteState
@@ -65,7 +70,7 @@ export function useBatchSelectionToolbar() {
         clearSelection()
       },
     })
-  }, [clearSelection, selectedTaskIds, setConfirmDialog, tasks])
+  }, [clearSelection, openFavoritePicker, selectedTaskIds, setConfirmDialog, tasks])
 
   const handleDeleteSelected = useCallback(() => {
     setConfirmDialog({
