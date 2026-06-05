@@ -1,5 +1,5 @@
 import { copyImageSourceToClipboard, copyTextToClipboard, getClipboardFailureMessage } from '../../lib/clipboard'
-import { downloadImageIds } from '../../lib/downloadImages'
+import { downloadImageEntriesAsZip, downloadImageIds, getImageZipEntries } from '../../lib/downloadImages'
 
 type ToastType = 'info' | 'success' | 'error'
 type ShowToast = (message: string, type?: ToastType) => void
@@ -38,13 +38,16 @@ export async function copyDetailImageSource(input: {
 export async function downloadDetailImages(input: {
   imageIds: string[]
   filenamePrefix: string
+  useZipDownload?: boolean
   successMessage: (successCount: number) => string
   showToast: ShowToast
 }) {
   if (input.imageIds.length === 0) return
 
   try {
-    const result = await downloadImageIds(input.imageIds, input.filenamePrefix)
+    const result = input.useZipDownload
+      ? await downloadImageEntriesAsZip(getImageZipEntries(input.imageIds, input.filenamePrefix), input.filenamePrefix)
+      : await downloadImageIds(input.imageIds, input.filenamePrefix)
     if (result.successCount === 0) {
       input.showToast('下载失败', 'error')
     } else if (result.failCount > 0) {

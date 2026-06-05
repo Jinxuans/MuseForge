@@ -563,6 +563,14 @@ describe('custom providers', () => {
     expect(normalizeSettings({ agentScrollToBottomAfterSubmit: false }).agentScrollToBottomAfterSubmit).toBe(false)
   })
 
+  it('normalizes ZIP download routes', () => {
+    expect(DEFAULT_SETTINGS.zipDownloadRoutes).toEqual(['task-selection', 'favorite-collection-selection'])
+    expect(normalizeSettings({}).zipDownloadRoutes).toEqual(['task-selection', 'favorite-collection-selection'])
+    expect(normalizeSettings({
+      zipDownloadRoutes: ['task-detail-all', 'unknown-route', 'agent-round-all'],
+    }).zipDownloadRoutes).toEqual(['task-detail-all', 'agent-round-all'])
+  })
+
   it('restores OpenAI-compatible URL after switching through fal.ai', () => {
     const openaiProfile = createDefaultOpenAIProfile({
       baseUrl: 'https://api.compat.example.com/v1',

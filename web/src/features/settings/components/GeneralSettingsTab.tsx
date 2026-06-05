@@ -1,5 +1,6 @@
-import type { AppSettings } from '../../../types'
+import type { AppSettings, ZipDownloadRoute } from '../../../types'
 import Select from '../../../shared/ui/Select'
+import { Checkbox } from '../../../shared/ui/Checkbox'
 import { requestBrowserNotificationPermission, type BrowserNotificationPermissionResult } from '../../../lib/browserNotification'
 
 interface GeneralSettingsTabProps {
@@ -40,6 +41,15 @@ function SettingsToggle({
   )
 }
 
+const ZIP_DOWNLOAD_ROUTE_OPTIONS: Array<{ route: ZipDownloadRoute; label: string; description: string }> = [
+  { route: 'task-selection', label: '任务多选', description: '下载选中的任务输出图。' },
+  { route: 'favorite-collection-selection', label: '收藏夹下载', description: '下载收藏夹中的输出图。' },
+  { route: 'image-context-menu-all', label: '右键下载全部', description: '从图片菜单下载同组输出图。' },
+  { route: 'task-detail-all', label: '任务详情全部', description: '从任务详情下载所有输出图。' },
+  { route: 'task-detail-partial', label: '中间步骤图', description: '从任务详情下载保留的流式中间步骤图。' },
+  { route: 'agent-round-all', label: 'Agent 轮次', description: '下载某轮回复关联的所有图片。' },
+]
+
 export default function GeneralSettingsTab({ draft, onCommitSettings }: GeneralSettingsTabProps) {
   const showNotificationPermissionMessage = (result: Exclude<BrowserNotificationPermissionResult, { ok: true }>) => {
     if (result.reason === 'unsupported') {
@@ -65,6 +75,13 @@ export default function GeneralSettingsTab({ draft, onCommitSettings }: GeneralS
     } else {
       showNotificationPermissionMessage(result)
     }
+  }
+
+  const setZipDownloadRouteEnabled = (route: ZipDownloadRoute, enabled: boolean) => {
+    const nextRoutes = enabled
+      ? Array.from(new Set([...draft.zipDownloadRoutes, route]))
+      : draft.zipDownloadRoutes.filter((item) => item !== route)
+    onCommitSettings({ ...draft, zipDownloadRoutes: nextRoutes })
   }
 
   return (
@@ -134,6 +151,44 @@ export default function GeneralSettingsTab({ draft, onCommitSettings }: GeneralS
         </div>
         <div data-selectable-text className="text-xs text-gray-500 dark:text-gray-500">
           控制未添加遮罩的参考图点击编辑按钮时，是每次询问、直接替换参考图，还是直接添加遮罩。
+        </div>
+      </div>
+
+      <div className="block">
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <span className="block text-sm text-gray-600 dark:text-gray-300">使用 ZIP 批量下载</span>
+          <span className="text-xs text-gray-400 dark:text-gray-500">{draft.zipDownloadRoutes.length} / {ZIP_DOWNLOAD_ROUTE_OPTIONS.length}</span>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {ZIP_DOWNLOAD_ROUTE_OPTIONS.map((option) => {
+            const checked = draft.zipDownloadRoutes.includes(option.route)
+            return (
+              <div
+                key={option.route}
+                role="checkbox"
+                aria-checked={checked}
+                tabIndex={0}
+                onClick={() => setZipDownloadRouteEnabled(option.route, !checked)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return
+                  event.preventDefault()
+                  setZipDownloadRouteEnabled(option.route, !checked)
+                }}
+                className={`cursor-pointer rounded-lg border p-3 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${checked ? 'border-blue-500/30 bg-blue-50/50 dark:border-blue-400/30 dark:bg-blue-500/[0.05]' : 'border-gray-100 bg-gray-50/70 hover:bg-gray-100/70 dark:border-white/[0.06] dark:bg-white/[0.03] dark:hover:bg-white/[0.05]'}`}
+              >
+                <div onClick={(event) => event.stopPropagation()}>
+                  <Checkbox
+                    checked={checked}
+                    onChange={(nextChecked) => setZipDownloadRouteEnabled(option.route, nextChecked)}
+                    label={option.label}
+                  />
+                </div>
+                <div data-selectable-text className="mt-1.5 pl-6 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+                  {option.description}
+                </div>
+              </div>
+            )
+          })}
         </div>
       </div>
 

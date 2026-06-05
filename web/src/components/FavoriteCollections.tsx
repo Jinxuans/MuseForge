@@ -7,7 +7,7 @@ import {
   subscribeImageThumbnail,
   useStore,
 } from '../store'
-import { downloadImageEntriesAsZip, formatExportFileTime, sanitizeFileNamePart } from '../lib/downloadImages'
+import { downloadImageEntriesAsZip, downloadImageIds, formatExportFileTime, sanitizeFileNamePart } from '../lib/downloadImages'
 import ModalFrame from '../shared/ui/ModalFrame'
 import { Checkbox } from '../shared/ui/Checkbox'
 import { CloseIcon, DownloadIcon, EditIcon, FavoriteIcon, FolderIcon, PlusIcon, TrashIcon } from '../shared/ui/icons'
@@ -143,6 +143,7 @@ export function FavoriteCollectionsView() {
   const showToast = useStore((s) => s.showToast)
   const setConfirmDialog = useStore((s) => s.setConfirmDialog)
   const openManageFavoriteCollections = useStore((s) => s.openManageFavoriteCollections)
+  const zipDownloadRoutes = useStore((s) => s.settings.zipDownloadRoutes)
 
   const cards = useMemo<CollectionCard[]>(() => {
     const allTasks = getCollectionTasks(ALL_FAVORITES_COLLECTION_ID, tasks)
@@ -176,7 +177,10 @@ export function FavoriteCollectionsView() {
       return
     }
     const timeStr = formatExportFileTime(new Date())
-    const result = await downloadImageEntriesAsZip(entries, `${card.id === ALL_FAVORITES_COLLECTION_ID ? 'favorites-all' : `favorites-${card.name}`}-${timeStr}`)
+    const fileNameBase = `${card.id === ALL_FAVORITES_COLLECTION_ID ? 'favorites-all' : `favorites-${card.name}`}-${timeStr}`
+    const result = zipDownloadRoutes.includes('favorite-collection-selection')
+      ? await downloadImageEntriesAsZip(entries, fileNameBase)
+      : await downloadImageIds(entries.map((entry) => entry.imageId), fileNameBase)
     if (result.successCount === 0) showToast('下载失败', 'error')
     else if (result.failCount > 0) showToast(`部分下载失败：成功 ${result.successCount}，失败 ${result.failCount}`, 'error')
     else showToast(`下载成功：${result.successCount} 张图片`, 'success')

@@ -2,7 +2,7 @@ import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent }
 import type { AgentConversation, AgentMessage, AgentRound, TaskRecord } from '../../types'
 import { editOutputs, getAgentSiblingRounds, regenerateAgentAssistantMessage, removeTask, updateTaskInStore, useStore } from '../../store'
 import { getPromptMentionParts } from '../../lib/promptImageMentions'
-import { downloadImageIds } from '../../lib/downloadImages'
+import { downloadImageEntriesAsZip, downloadImageIds, getImageZipEntries } from '../../lib/downloadImages'
 import { CloseIcon, CopyIcon, DownloadIcon, EditIcon, FavoriteIcon, RefreshIcon, ChevronLeftIcon, ChevronRightIcon, TrashIcon } from '../../shared/ui/icons'
 import MarkdownRenderer from '../MarkdownRenderer'
 import TaskCard from '../TaskCard'
@@ -90,6 +90,7 @@ export default function AgentChatMessageItem({
   onErrorCopyClick,
 }: AgentChatMessageItemProps) {
   const isAssistant = message.role === 'assistant'
+  const zipDownloadRoutes = useStore((s) => s.settings.zipDownloadRoutes)
   const isStreamingAssistant = isAssistant && round?.status === 'running'
   const isEditing = !isAssistant && round?.id === agentEditingRoundId
   const siblingRounds = !isAssistant && round ? getAgentSiblingRounds(conversation, round) : []
@@ -250,7 +251,10 @@ export default function AgentChatMessageItem({
                     if (imageIds.length === 0) return
                     try {
                       const roundIndex = round?.index ?? 0
-                      const { successCount, failCount } = await downloadImageIds(imageIds, `agent-round-${roundIndex}`)
+                      const fileNameBase = `agent-round-${roundIndex}`
+                      const { successCount, failCount } = zipDownloadRoutes.includes('agent-round-all')
+                        ? await downloadImageEntriesAsZip(getImageZipEntries(imageIds, fileNameBase), fileNameBase)
+                        : await downloadImageIds(imageIds, fileNameBase)
                       if (successCount === 0) {
                         useStore.getState().showToast('下载失败', 'error')
                       } else if (failCount > 0) {

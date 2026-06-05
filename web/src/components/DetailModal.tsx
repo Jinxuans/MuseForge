@@ -249,6 +249,7 @@ export default function DetailModal() {
     await downloadDetailImages({
       imageIds: task.outputImages,
       filenamePrefix: `task-${task.id}`,
+      useZipDownload: settings.zipDownloadRoutes.includes('task-detail-all'),
       successMessage: (successCount) => successCount > 1 ? `下载成功：${successCount} 张图片` : '下载成功',
       showToast,
     })
@@ -260,6 +261,7 @@ export default function DetailModal() {
     await downloadDetailImages({
       imageIds: streamPartialImageIds,
       filenamePrefix: `task-${task.id}-partial`,
+      useZipDownload: settings.zipDownloadRoutes.includes('task-detail-partial'),
       successMessage: (successCount) => `下载成功：${successCount} 张中间步骤图`,
       showToast,
     })

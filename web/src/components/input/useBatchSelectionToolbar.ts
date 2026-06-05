@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import { UNCATEGORIZED_CATEGORY_ID } from '../../lib/categories'
-import { downloadImageIds, formatExportFileTime } from '../../lib/downloadImages'
+import { downloadImageEntriesAsZip, downloadImageIds, formatExportFileTime, getTaskOutputImageZipEntries } from '../../lib/downloadImages'
 import { moveTasksToTrash, removeMultipleTasks, restoreTasksFromTrash, updateTaskInStore, useStore } from '../../store'
 
 export function useBatchSelectionToolbar() {
@@ -17,6 +17,7 @@ export function useBatchSelectionToolbar() {
   const openFavoritePicker = useStore((s) => s.openFavoritePicker)
   const setConfirmDialog = useStore((s) => s.setConfirmDialog)
   const showToast = useStore((s) => s.showToast)
+  const zipDownloadRoutes = useStore((s) => s.settings.zipDownloadRoutes)
 
   const filteredTasks = useMemo(() => {
     const sorted = [...tasks].sort((a, b) => b.createdAt - a.createdAt)
@@ -106,7 +107,10 @@ export function useBatchSelectionToolbar() {
 
     try {
       const timeStr = formatExportFileTime(new Date())
-      const { successCount, failCount } = await downloadImageIds(imageIds, `batch-${timeStr}`)
+      const fileNameBase = `batch-${timeStr}`
+      const { successCount, failCount } = zipDownloadRoutes.includes('task-selection')
+        ? await downloadImageEntriesAsZip(getTaskOutputImageZipEntries(selectedTasks), fileNameBase)
+        : await downloadImageIds(imageIds, fileNameBase)
 
       if (successCount === 0) {
         showToast('下载失败', 'error')
@@ -120,7 +124,7 @@ export function useBatchSelectionToolbar() {
       showToast('下载失败', 'error')
     }
     clearSelection()
-  }, [clearSelection, selectedTaskIds, showToast, tasks])
+  }, [clearSelection, selectedTaskIds, showToast, tasks, zipDownloadRoutes])
 
   return {
     selectedCount: selectedTaskIds.length,
