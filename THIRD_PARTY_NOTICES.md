@@ -6,7 +6,9 @@ The current `web/` frontend is based on and modified from:
 
 https://github.com/CookSleep/gpt_image_playground
 
-Version integrated: v0.4.3
+Version integrated: v0.5.3
+
+Last local sync: 2026-06-01 `7cd933d` (`feat(web): sync upstream v0.5.3 updates`)
 
 License: MIT License
 
