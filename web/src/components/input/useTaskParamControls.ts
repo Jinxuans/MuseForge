@@ -33,6 +33,9 @@ export function useTaskParamControls({
   const isFalProvider = activeProfile.provider === 'fal'
   const agentAutoImageCount = appMode === 'agent' && activeProfile.provider === 'openai' && activeProfile.apiMode === 'responses'
   const moderationDisabled = isFalProvider
+  const transparentOutputAvailable = appMode === 'gallery' && !isFalProvider
+  const showTransparentOutputControl = transparentOutputAvailable && params.output_format === 'png'
+  const transparentOutputEnabled = transparentOutputAvailable && showTransparentOutputControl && params.transparent_output
   const compressionDisabled = params.output_format === 'png' || isFalProvider
   const outputImageLimit = getOutputImageLimitForSettings(effectiveSettings)
   const isFalTextToImage = isFalProvider && inputImageCount === 0
@@ -62,6 +65,7 @@ export function useTaskParamControls({
       ]
 
   const compressionHint = useHintTooltip({ enabled: () => compressionDisabled })
+  const transparentOutputHint = useHintTooltip()
   const moderationHint = useHintTooltip({ enabled: () => moderationDisabled })
   const sizeHint = useHintTooltip({ enabled: () => isFalTextToImage })
   const qualityHint = useHintTooltip({ enabled: () => settingsCodexCli || isFalProvider })
@@ -194,5 +198,9 @@ export function useTaskParamControls({
     sizePickerCurrentSize,
     startAgentNHintTouch,
     streamConcurrentByN,
+    showTransparentOutputControl,
+    transparentOutputAvailable,
+    transparentOutputEnabled,
+    transparentOutputHint,
   }
 }

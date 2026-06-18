@@ -57,6 +57,24 @@ export default function AgentSettingsTab({
           启用 Responses API 的 <code className="rounded bg-gray-100 px-1 py-0.5 font-mono text-[10px] dark:bg-white/[0.06]">web_search</code> 工具。模型每次调用此工具会产生少量固定价格的额外计费。
         </div>
       </div>
+      <div className="block">
+        <div className="mb-1 flex items-center justify-between gap-3">
+          <span className="block text-sm text-gray-600 dark:text-gray-300">公式输出提示</span>
+          <button
+            type="button"
+            onClick={() => onCommitSettings({ ...draft, agentMathFormattingPrompt: !draft.agentMathFormattingPrompt })}
+            className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${draft.agentMathFormattingPrompt ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'}`}
+            role="switch"
+            aria-checked={draft.agentMathFormattingPrompt}
+            aria-label="公式输出提示"
+          >
+            <span className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform ${draft.agentMathFormattingPrompt ? 'translate-x-[14px]' : 'translate-x-[2px]'}`} />
+          </button>
+        </div>
+        <div data-selectable-text className="text-xs text-gray-500 dark:text-gray-500">
+          开启后，Agent 会被要求使用 <code className="rounded bg-gray-100 px-1 py-0.5 font-mono text-[10px] dark:bg-white/[0.06]">$...$</code> 和 <code className="rounded bg-gray-100 px-1 py-0.5 font-mono text-[10px] dark:bg-white/[0.06]">$$...$$</code> 输出数学公式。
+        </div>
+      </div>
     </div>
   )
 }

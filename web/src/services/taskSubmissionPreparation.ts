@@ -3,6 +3,7 @@ import { validateMaskMatchesImage } from '../lib/canvasImage'
 import { storeImage } from '../lib/db'
 import { orderInputImagesForMask } from '../lib/mask'
 import { getChangedParams, normalizeParamsForSettings } from '../lib/paramCompatibility'
+import { createTransparentOutputMeta, getTransparentRequestParams } from '../lib/transparentImage'
 import { cacheImage } from '../store/images/imageCache'
 import { resolveTaskParentFromInputImages } from '../store/tasks/taskDomain'
 import type { TaskExecutionContext } from './taskExecutionContext'
@@ -69,6 +70,13 @@ export async function createSubmittedGalleryTask(
 
   const { orderedInputImages, maskImageId, maskTargetImageId } = persistedInputs
   const normalizedParams = normalizeParamsForSettings(input.params, input.requestSettings, { hasInputImages: orderedInputImages.length > 0 })
+  const shouldUseTransparentOutput = normalizedParams.output_format === 'png' && normalizedParams.transparent_output
+  const taskParams = shouldUseTransparentOutput
+    ? getTransparentRequestParams(normalizedParams)
+    : { ...normalizedParams, transparent_output: false }
+  const transparentMeta = taskParams.transparent_output
+    ? createTransparentOutputMeta(input.prompt.trim())
+    : null
   const selectedCategory = input.activeCategoryId !== 'all' && input.activeCategoryId !== input.uncategorizedCategoryId
     ? input.categories.find((category) => category.id === input.activeCategoryId)
     : null
@@ -81,7 +89,11 @@ export async function createSubmittedGalleryTask(
     parentTaskId: lineage.parentTaskId,
     parentImageId: lineage.parentImageId,
     prompt: input.prompt.trim(),
-    params: normalizedParams,
+    params: taskParams,
+    ...(transparentMeta ? {
+      transparentOutput: true,
+      transparentPrompt: transparentMeta.effectivePrompt,
+    } : {}),
     apiProvider: input.activeProfile.provider,
     apiProfileId: input.activeProfile.id,
     apiProfileName: input.activeProfile.name,
@@ -102,6 +114,6 @@ export async function createSubmittedGalleryTask(
   await ctx.putTask(task)
   return {
     status: 'ready',
-    normalizedParamPatch: getChangedParams(input.params, normalizedParams),
+    normalizedParamPatch: getChangedParams(input.params, taskParams),
   }
 }

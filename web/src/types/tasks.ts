@@ -8,6 +8,7 @@ export interface TaskParams {
   output_compression: number | null
   moderation: 'auto' | 'low'
   n: number
+  transparent_output: boolean
 }
 
 export const DEFAULT_PARAMS: TaskParams = {
@@ -17,6 +18,7 @@ export const DEFAULT_PARAMS: TaskParams = {
   output_compression: null,
   moderation: 'auto',
   n: 1,
+  transparent_output: false,
 }
 
 export interface InputImage {
@@ -124,12 +126,20 @@ export interface TaskRecord {
   actualParamsByImage?: Record<string, Partial<TaskParams>>
   /** 输出图片对应的 API 改写提示词，key 为 outputImages 中的图片 id */
   revisedPromptByImage?: Record<string, string>
+  /** 是否启用透明背景后处理 */
+  transparentOutput?: boolean
+  /** 实际发送给 API 的透明背景辅助提示词 */
+  transparentPrompt?: string
+  /** 透明背景后处理前的原始输出图片 id，顺序对应 outputImages */
+  transparentOriginalImages?: string[]
   /** 输入图片的 image store id 列表 */
   inputImageIds: string[]
   maskTargetImageId?: string | null
   maskImageId?: string | null
   /** 输出图片的 image store id 列表 */
   outputImages: string[]
+  /** 并发多图中失败的输出槽位，requestIndex 为从 0 开始的请求序号 */
+  outputErrors?: Array<{ requestIndex: number; error: string }>
   /** 流式生成的中间步骤图片 id 列表，仅失败时保留供排查/下载 */
   streamPartialImageIds?: string[]
   /** API 返回的原始图片 HTTP URL（非 base64 时记录） */

@@ -45,6 +45,10 @@ type TaskParamPanelProps = {
   sizeHint: HintController
   qualityHint: HintController
   compressionHint: HintController
+  showTransparentOutputControl: boolean
+  transparentOutputAvailable: boolean
+  transparentOutputEnabled: boolean
+  transparentOutputHint: HintController
   moderationHint: HintController
   nLimitHint: Pick<HintController, 'visible'>
   setShowSizePicker: (show: boolean) => void
@@ -101,6 +105,10 @@ export default function TaskParamPanel({
   sizeHint,
   qualityHint,
   compressionHint,
+  showTransparentOutputControl,
+  transparentOutputAvailable,
+  transparentOutputEnabled,
+  transparentOutputHint,
   moderationHint,
   nLimitHint,
   setShowSizePicker,
@@ -160,32 +168,62 @@ export default function TaskParamPanel({
         <span className="text-gray-400 dark:text-gray-500 ml-1">格式</span>
         <Select
           value={params.output_format}
-          onChange={(val) => setParams({ output_format: val as TaskParams['output_format'] })}
+          onChange={(val) => {
+            setParams({
+              output_format: val as TaskParams['output_format'],
+              ...(val === 'png' ? { output_compression: null } : { transparent_output: false }),
+            })
+          }}
           options={FORMAT_OPTIONS}
           className={selectClass}
         />
       </label>
-      <label
-        className="relative flex flex-col gap-0.5"
-        {...getHintTriggerProps(compressionHint)}
-      >
-        <span className="text-gray-400 dark:text-gray-500 ml-1">压缩率</span>
-        <input
-          value={outputCompressionInput}
-          onChange={(e) => setOutputCompressionInput(e.target.value)}
-          onBlur={commitOutputCompression}
-          disabled={compressionDisabled}
-          type="number"
-          min={0}
-          max={100}
-          placeholder="0-100"
-          className={numberInputClass(compressionDisabled)}
-        />
-        <ButtonTooltip
-          visible={compressionHint.visible}
-          text={isFalProvider ? 'fal.ai 不支持压缩率参数' : '仅 JPEG 和 WebP 支持压缩率'}
-        />
-      </label>
+      {showTransparentOutputControl ? (
+        <label
+          className="relative flex flex-col gap-0.5"
+          {...getHintTriggerProps(transparentOutputHint)}
+        >
+          <span className="text-gray-400 dark:text-gray-500 ml-1">透明背景</span>
+          <Select
+            value={transparentOutputEnabled ? 'on' : 'off'}
+            onChange={(val) => {
+              if (!transparentOutputAvailable) return
+              setParams({ transparent_output: val === 'on', output_compression: null })
+            }}
+            options={[
+              { label: 'false', value: 'off' },
+              { label: 'true', value: 'on' },
+            ]}
+            className={selectClass}
+          />
+          <ButtonTooltip
+            visible={transparentOutputHint.visible}
+            text="基于提示词与后处理，并非模型原生生成"
+          />
+        </label>
+      ) : (
+        <label
+          className="relative flex flex-col gap-0.5"
+          {...getHintTriggerProps(compressionHint)}
+        >
+          <span className="text-gray-400 dark:text-gray-500 ml-1">压缩率</span>
+          <input
+            value={outputCompressionInput}
+            onChange={(e) => setOutputCompressionInput(e.target.value)}
+            onBlur={commitOutputCompression}
+            disabled={compressionDisabled}
+            type="number"
+            min={0}
+            max={100}
+            placeholder="0-100"
+            className={numberInputClass(compressionDisabled)}
+          />
+          <ButtonTooltip
+            visible={compressionHint.visible}
+            text={isFalProvider ? 'fal.ai 不支持压缩率参数' : '仅 JPEG 和 WebP 支持压缩率'}
+          />
+        </label>
+      )}
       <label
         className="relative flex flex-col gap-0.5"
         {...getHintTriggerProps(moderationHint)}

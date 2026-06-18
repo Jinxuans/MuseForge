@@ -1,6 +1,7 @@
 import type { AppSettings, TaskRecord } from '../types'
 import { callImageApi, type CallApiResult } from '../lib/api'
 import { replaceImageMentionsForApi } from '../lib/promptImageMentions'
+import { removeKeyedBackgroundFromDataUrl } from '../lib/transparentImage'
 import { firstActualParams, mapActualParamsByImage, readImageSizeParamsList, resolveImageSizeParamsList } from '../store/tasks/taskDomain'
 import type { TaskExecutionContext } from './taskExecutionContext'
 
@@ -49,7 +50,7 @@ export async function runImageApiTaskRequest(
 
   const result = await callImageApi({
     settings,
-    prompt: replaceImageMentionsForApi(task.prompt, inputDataUrls.length),
+    prompt: replaceImageMentionsForApi(task.transparentPrompt ?? task.prompt, inputDataUrls.length),
     params: task.params,
     inputImageDataUrls: inputDataUrls,
     maskDataUrl,
@@ -103,14 +104,33 @@ export async function saveImageApiTaskSuccess(
   if (!latestBeforeSuccess || latestBeforeSuccess.status !== 'running') return emptyResult
 
   const outputIds: string[] = []
-  for (const dataUrl of result.images) {
-    outputIds.push(await ctx.storeGeneratedImage(dataUrl))
+  const outputDataUrls: string[] = []
+  const transparentOriginalImageIds: string[] = []
+  const postprocessErrors: NonNullable<TaskRecord['outputErrors']> = []
+
+  for (const [index, dataUrl] of result.images.entries()) {
+    let outputDataUrl = dataUrl
+    if (task.transparentOutput) {
+      const originalImageId = await ctx.storeGeneratedImage(dataUrl)
+      transparentOriginalImageIds.push(originalImageId)
+      try {
+        outputDataUrl = await removeKeyedBackgroundFromDataUrl(dataUrl)
+      } catch (err) {
+        postprocessErrors.push({
+          requestIndex: index,
+          error: `透明背景后处理失败，已保留原图：${err instanceof Error ? err.message : String(err)}`,
+        })
+      }
+    }
+
+    outputDataUrls.push(outputDataUrl)
+    outputIds.push(await ctx.storeGeneratedImage(outputDataUrl))
   }
 
   const actualParamsList = options.taskProvider === 'fal'
-    ? await resolveImageSizeParamsList(result.images, result.actualParamsList)
+    ? await resolveImageSizeParamsList(outputDataUrls, result.actualParamsList)
     : options.isAsyncCustomTask
-    ? await readImageSizeParamsList(result.images)
+    ? await readImageSizeParamsList(outputDataUrls)
     : result.actualParamsList
   const actualParams = (() => {
     if (options.taskProvider === 'fal') return firstActualParams(actualParamsList)
@@ -142,6 +162,14 @@ export async function saveImageApiTaskSuccess(
   const partialImageIdsToClean = latestBeforeUpdate.streamPartialImageIds || []
   ctx.updateTask(taskId, {
     outputImages: outputIds,
+    transparentOriginalImages: transparentOriginalImageIds.length ? transparentOriginalImageIds : undefined,
+    outputErrors: [
+      ...(result.failedRequests ?? []),
+      ...postprocessErrors,
+    ].length ? [
+      ...(result.failedRequests ?? []),
+      ...postprocessErrors,
+    ] : undefined,
     streamPartialImageIds: undefined,
     rawImageUrls: result.rawImageUrls?.length ? result.rawImageUrls : undefined,
     actualParams,
@@ -153,8 +181,12 @@ export async function saveImageApiTaskSuccess(
     falRecoverable: false,
     customRecoverable: false,
   })
-  ctx.showToast(`生成完成，共 ${outputIds.length} 张图片`, 'success')
-  ctx.notifyTaskCompletion('图像生成完成', `生成完成，共 ${outputIds.length} 张图片。`)
+  const failedCount = (result.failedRequests?.length ?? 0) + postprocessErrors.length
+  const completionMessage = failedCount > 0
+    ? `生成完成：成功 ${outputIds.length} 张，失败 ${failedCount} 张`
+    : `生成完成，共 ${outputIds.length} 张图片`
+  ctx.showToast(completionMessage, failedCount > 0 ? 'error' : 'success')
+  ctx.notifyTaskCompletion('图像生成完成', `${completionMessage}。`)
 
   return {
     saved: true,
