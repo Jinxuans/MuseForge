@@ -336,6 +336,66 @@ func TestV1TaskDTOFallsBackToParamsJSON(t *testing.T) {
 	}
 }
 
+func TestV1TaskDTOSeparatesEditCommandParamsFromPublicParams(t *testing.T) {
+	dto := v1TaskDTO(map[string]any{
+		"id":     "task-edit",
+		"type":   "edit",
+		"status": "queued",
+		"prompt": "prompt",
+		"model":  "gpt-image-2",
+		"params_json": map[string]any{
+			"fields": map[string]any{
+				"size":          "1024x1536",
+				"quality":       "high",
+				"response_type": "b64_json",
+			},
+			"images": []any{
+				map[string]any{
+					"storage_key": "uploads/task-edit/input_0.jpeg",
+					"filename":    "input_0.jpeg",
+					"mime":        "image/jpeg",
+				},
+			},
+			"mask": map[string]any{
+				"storage_key": "uploads/task-edit/mask.png",
+				"filename":    "mask.png",
+				"mime":        "image/png",
+			},
+		},
+	})
+
+	if dto.Type != "image_edit" {
+		t.Fatalf("type = %q, want image_edit", dto.Type)
+	}
+	if _, ok := dto.Params["fields"]; ok {
+		t.Fatalf("public params must not expose fields: %#v", dto.Params)
+	}
+	if _, ok := dto.Params["images"]; ok {
+		t.Fatalf("public params must not expose images: %#v", dto.Params)
+	}
+	if _, ok := dto.Params["mask"]; ok {
+		t.Fatalf("public params must not expose mask: %#v", dto.Params)
+	}
+	if size, _ := dto.Params["size"].(string); size != "1024x1536" {
+		t.Fatalf("size = %q, want 1024x1536", size)
+	}
+	if quality, _ := dto.Params["quality"].(string); quality != "high" {
+		t.Fatalf("quality = %q, want high", quality)
+	}
+	if _, ok := dto.Params["response_type"]; ok {
+		t.Fatalf("public params must not expose non-TaskParams fields: %#v", dto.Params)
+	}
+	if len(dto.InputAssets) != 2 {
+		t.Fatalf("InputAssets length = %d, want 2", len(dto.InputAssets))
+	}
+	if dto.InputAssets[0].Kind != "input" || dto.InputAssets[0].PublicURL != "/files/uploads/task-edit/input_0.jpeg" {
+		t.Fatalf("input asset = %#v", dto.InputAssets[0])
+	}
+	if dto.InputAssets[1].Kind != "mask" || dto.InputAssets[1].PublicURL != "/files/uploads/task-edit/mask.png" {
+		t.Fatalf("mask asset = %#v", dto.InputAssets[1])
+	}
+}
+
 func TestV1AssetDTOUsesVisibilityWhenPresent(t *testing.T) {
 	dto := v1AssetDTO(map[string]any{
 		"id":         "asset-1",

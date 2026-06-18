@@ -71,9 +71,9 @@ export function mergeBackendTaskRecord(current: TaskRecord | undefined, mapped: 
     deletedAt: current.deletedAt,
     parentTaskId: current.parentTaskId,
     parentImageId: current.parentImageId,
-    inputImageIds: current.inputImageIds,
-    maskTargetImageId: current.maskTargetImageId,
-    maskImageId: current.maskImageId,
+    inputImageIds: current.inputImageIds.length ? current.inputImageIds : mapped.inputImageIds,
+    maskTargetImageId: current.maskTargetImageId ?? mapped.maskTargetImageId ?? null,
+    maskImageId: current.maskImageId ?? mapped.maskImageId ?? null,
     outputImages: outputImageIds.length ? outputImageIds : current.outputImages,
   }
 }

@@ -1,8 +1,9 @@
 import type { AppState } from './appState'
 import { getToastMessage } from './errorMessages'
+import { pickTaskParams } from '../lib/paramCompatibility'
 
 export function setParamsInState(state: Pick<AppState, 'params'>, params: Partial<AppState['params']>) {
-  return { params: { ...state.params, ...params } }
+  return { params: { ...state.params, ...pickTaskParams(params) } }
 }
 
 export function createReusedTaskApiProfileState(profileId: string | null, missing = false, profileName: string | null = null) {

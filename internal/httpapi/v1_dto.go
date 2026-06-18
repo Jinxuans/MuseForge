@@ -10,7 +10,7 @@ type v1TaskDTOData struct {
 	Model                   any              `json:"model"`
 	ProviderBaseURLSnapshot any              `json:"providerBaseUrlSnapshot"`
 	Params                  map[string]any   `json:"params"`
-	InputAssets             []any            `json:"inputAssets"`
+	InputAssets             []v1AssetDTOData `json:"inputAssets"`
 	OutputAssets            []v1AssetDTOData `json:"outputAssets"`
 	Assets                  []v1AssetDTOData `json:"assets"`
 	Error                   any              `json:"error"`
@@ -63,6 +63,7 @@ func v1TaskDTO(task map[string]any) v1TaskDTOData {
 	if len(params) == 0 {
 		params = objectValue(task["params_json"])
 	}
+	taskType := stringValue(task["type"])
 	assets := arrayValue(task["assets"])
 	outputAssets := make([]v1AssetDTOData, 0, len(assets))
 	for _, item := range assets {
@@ -70,15 +71,16 @@ func v1TaskDTO(task map[string]any) v1TaskDTOData {
 			outputAssets = append(outputAssets, v1AssetDTO(asset))
 		}
 	}
+	inputAssets := v1TaskInputAssets(task, params)
 	return v1TaskDTOData{
 		ID:                      task["id"],
-		Type:                    v1TaskType(stringValue(task["type"])),
+		Type:                    v1TaskType(taskType),
 		Status:                  task["status"],
 		Prompt:                  task["prompt"],
 		Model:                   task["model"],
 		ProviderBaseURLSnapshot: task["provider_base_url_snapshot"],
-		Params:                  params,
-		InputAssets:             []any{},
+		Params:                  v1TaskPublicParams(taskType, params),
+		InputAssets:             inputAssets,
 		OutputAssets:            outputAssets,
 		Assets:                  outputAssets,
 		Error:                   nullableStringValue(task["error"]),
@@ -92,6 +94,75 @@ func v1TaskDTO(task map[string]any) v1TaskDTOData {
 		ProjectID:               nilString(),
 		Owner:                   map[string]any{"type": "anonymous", "id": "current"},
 	}
+}
+
+func v1TaskPublicParams(taskType string, params map[string]any) map[string]any {
+	source := params
+	if taskType == tasks.TypeEdit {
+		if fields := objectValue(params["fields"]); len(fields) > 0 {
+			source = fields
+		}
+	}
+	public := map[string]any{}
+	for _, key := range []string{"size", "quality", "output_format", "output_compression", "moderation", "n"} {
+		if value, ok := source[key]; ok {
+			public[key] = value
+		}
+	}
+	return public
+}
+
+func v1TaskInputAssets(task map[string]any, params map[string]any) []v1AssetDTOData {
+	if stringValue(task["type"]) != tasks.TypeEdit {
+		return []v1AssetDTOData{}
+	}
+	taskID := task["id"]
+	var inputAssets []v1AssetDTOData
+	for index, item := range arrayValue(params["images"]) {
+		if upload, ok := item.(map[string]any); ok {
+			if asset, ok := v1UploadAssetDTO(taskID, "input", index, upload); ok {
+				inputAssets = append(inputAssets, asset)
+			}
+		}
+	}
+	if mask := objectValue(params["mask"]); len(mask) > 0 {
+		if asset, ok := v1UploadAssetDTO(taskID, "mask", len(inputAssets), mask); ok {
+			inputAssets = append(inputAssets, asset)
+		}
+	}
+	return inputAssets
+}
+
+func v1UploadAssetDTO(taskID any, kind string, index int, upload map[string]any) (v1AssetDTOData, bool) {
+	storageKey := stringValue(upload["storage_key"])
+	if storageKey == "" {
+		storageKey = stringValue(upload["storageKey"])
+	}
+	if storageKey == "" {
+		return v1AssetDTOData{}, false
+	}
+	filename := stringValue(upload["filename"])
+	id := storageKey
+	if id == "" {
+		id = filename
+	}
+	return v1AssetDTOData{
+		ID:           id,
+		TaskID:       taskID,
+		Kind:         kind,
+		Prompt:       nilString(),
+		StorageKey:   storageKey,
+		PublicURL:    "/files/" + storageKey,
+		ThumbnailURL: nilString(),
+		MIME:         stringValueDefault(upload["mime"], "application/octet-stream"),
+		Width:        0,
+		Height:       0,
+		SizeBytes:    0,
+		SHA256:       nilString(),
+		Visibility:   "private",
+		Metadata:     map[string]any{"filename": filename, "index": index},
+		CreatedAt:    nilString(),
+	}, true
 }
 
 func v1AssetDTO(asset map[string]any) v1AssetDTOData {

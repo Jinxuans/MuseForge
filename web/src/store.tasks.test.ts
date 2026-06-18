@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_PARAMS, type TaskRecord } from './types'
 import { createDefaultFalProfile, createDefaultOpenAIProfile, DEFAULT_SETTINGS, normalizeSettings } from './lib/apiProfiles'
 import { getTaskApiProfile, markInterruptedOpenAIRunningTasks } from './store/tasks/taskDomain'
-import { canCancelQueuedServerTask } from './store/tasks/backendTaskExecution'
+import { canCancelQueuedServerTask, mergeBackendTaskRecord } from './store/tasks/backendTaskExecution'
 
 function task(overrides: Partial<TaskRecord> = {}): TaskRecord {
   return {
@@ -58,6 +58,26 @@ describe('queued backend task cancellation', () => {
     expect(canCancelQueuedServerTask(task({ status: 'running', serverTaskId: 'server-task', serverTaskStatus: 'running' }))).toBe(false)
     expect(canCancelQueuedServerTask(task({ status: 'done', serverTaskId: 'server-task', serverTaskStatus: 'queued' }))).toBe(false)
     expect(canCancelQueuedServerTask(task({ status: 'running', serverTaskStatus: 'queued' }))).toBe(false)
+  })
+})
+
+describe('backend task merging', () => {
+  it('fills missing input and mask references from backend sync', () => {
+    const current = task({ id: 'local-task', serverTaskId: 'server-task', inputImageIds: [], maskImageId: null, maskTargetImageId: null })
+    const mapped = task({
+      id: 'server-task',
+      serverTaskId: 'server-task',
+      inputImageIds: ['input-image-a'],
+      maskImageId: 'mask-image-a',
+      maskTargetImageId: 'input-image-a',
+    })
+
+    const merged = mergeBackendTaskRecord(current, mapped, [])
+
+    expect(merged.id).toBe('local-task')
+    expect(merged.inputImageIds).toEqual(['input-image-a'])
+    expect(merged.maskTargetImageId).toBe('input-image-a')
+    expect(merged.maskImageId).toBe('mask-image-a')
   })
 })
 

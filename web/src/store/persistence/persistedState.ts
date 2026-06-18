@@ -1,6 +1,7 @@
 import type { AppState } from '../appState'
 import type { AgentConversation, TaskView } from '../../types'
 import { normalizeSettings } from '../../lib/apiProfiles'
+import { hydrateTaskParams } from '../../lib/paramCompatibility'
 import {
   cleanStaleAgentInputDrafts,
   getPersistableAgentInputDrafts,
@@ -38,7 +39,7 @@ export function getPersistedState(state: AppState, options: Pick<PersistedStateO
   const galleryInputDraft = getPersistableGalleryInputDraft(state)
   return {
     settings,
-    params: state.params,
+    params: hydrateTaskParams(state.params),
     ...(settings.persistInputOnRestart && (state.appMode === 'gallery' || galleryInputDraft)
       ? {
           prompt: galleryInputDraft?.prompt ?? '',
@@ -143,6 +144,7 @@ export function mergePersistedState(persistedState: unknown, currentState: AppSt
     selectedFavoriteCollectionIds: [],
     taskView,
     promptLibrary: normalizePromptLibrary(persisted.promptLibrary),
+    params: hydrateTaskParams(persisted.params ?? currentState.params),
     showPromptLibrary: false,
     galleryInputDraft: galleryInputDraft && !isEmptyAgentInputDraft(galleryInputDraft) ? galleryInputDraft : null,
     agentConversations,

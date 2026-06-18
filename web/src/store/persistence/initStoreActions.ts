@@ -100,7 +100,7 @@ export function createInitStoreAction({
     const interruptedTaskIds = new Set(interruptedTasks.map((task) => task.id))
     const tasks = markedTasks.map(getPersistableTask)
     await Promise.all(tasks
-      .filter((task, index) => interruptedTaskIds.has(task.id) || task.rawResponsePayload !== markedTasks[index]?.rawResponsePayload)
+      .filter((task, index) => interruptedTaskIds.has(task.id) || task !== markedTasks[index])
       .map((task) => putTask(task)))
 
     getState().setTasks(tasks)

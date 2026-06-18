@@ -2,6 +2,7 @@ import { DEFAULT_PARAMS, type ApiProfile, type TaskParams, type TaskRecord } fro
 import { getAssetPublicUrl, type AssetDTO } from './backendAssetDto'
 import { backendRequest, buildQuery } from './backendClient'
 import { getServerTaskErrorMessage, getServerTaskLastError, mapServerTaskStatus, type ServerTaskStatus } from './backendTaskStatus'
+import { hydrateTaskParams, pickTaskParams } from './paramCompatibility'
 
 export type { AssetDTO } from './backendAssetDto'
 export { getServerTaskErrorMessage, getServerTaskLastError, mapServerTaskStatus } from './backendTaskStatus'
@@ -81,7 +82,7 @@ function toServerParams(input: CreateGenerationTaskInput) {
   return {
     model: input.model,
     prompt: input.prompt,
-    ...input.params,
+    ...hydrateTaskParams(input.params),
     ...(input.upstreamBaseUrl ? { __upstream_base_url: input.upstreamBaseUrl } : {}),
     ...(input.apiKey ? { __api_key: input.apiKey } : {}),
     ...(input.providerProfileId ? { __provider_profile_id: input.providerProfileId } : {}),
@@ -90,12 +91,16 @@ function toServerParams(input: CreateGenerationTaskInput) {
 
 export function serverTaskParams(task: CreativeTaskDTO): Partial<TaskParams> {
   const params = task.params ?? task.params_json ?? {}
-  return typeof params === 'object' && params ? params as Partial<TaskParams> : {}
+  return pickTaskParams(params)
 }
 
 export function getTaskOutputAssets(task: CreativeTaskDTO): AssetDTO[] {
   if (Array.isArray(task.outputAssets)) return task.outputAssets
   return Array.isArray(task.assets) ? task.assets : []
+}
+
+export function getTaskInputAssets(task: CreativeTaskDTO): AssetDTO[] {
+  return Array.isArray(task.inputAssets) ? task.inputAssets : []
 }
 
 export function getAssetRevisedPrompt(asset: AssetDTO): string | undefined {
@@ -128,6 +133,8 @@ export function getTaskCompletedAt(task: CreativeTaskDTO): number | null {
 }
 
 export function backendTaskToTaskRecord(task: CreativeTaskDTO, options: {
+  inputImageIds?: string[]
+  maskImageId?: string | null
   outputImageIds?: string[]
   profile?: ApiProfile
 } = {}): TaskRecord {
@@ -152,7 +159,9 @@ export function backendTaskToTaskRecord(task: CreativeTaskDTO, options: {
     apiProfileName: options.profile?.name,
     apiMode: options.profile?.apiMode ?? 'images',
     apiModel: task.model,
-    inputImageIds: [],
+    inputImageIds: options.inputImageIds ?? [],
+    maskTargetImageId: options.maskImageId && options.inputImageIds?.[0] ? options.inputImageIds[0] : null,
+    maskImageId: options.maskImageId ?? null,
     outputImages: options.outputImageIds ?? [],
     serverOutputAssetIds: outputAssets.map((asset) => asset.id).filter(Boolean),
     rawImageUrls: outputAssets.map(getAssetPublicUrl).filter(Boolean),
@@ -202,6 +211,7 @@ export async function createBackendEditTask(input: CreateEditTaskInput) {
   const params = toServerParams(input)
   for (const [key, value] of Object.entries(params)) {
     if (value == null) continue
+    if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') continue
     form.append(key, String(value))
   }
   input.images.forEach((image, index) => {

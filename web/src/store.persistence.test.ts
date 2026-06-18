@@ -45,6 +45,20 @@ function persistedAppState(overrides: Partial<AppState> = {}): AppState {
 }
 
 describe('input persistence setting', () => {
+  it('persists only public task params', () => {
+    const persisted = getPersistedState(persistedAppState({
+      params: {
+        ...DEFAULT_PARAMS,
+        fields: { model: 'gpt-image-2' },
+        images: [{ storage_key: 'uploads/task/input_0.jpeg' }],
+      } as any,
+    }), { includeAgentConversations: false })
+
+    expect(persisted.params).toEqual(DEFAULT_PARAMS)
+    expect(persisted.params).not.toHaveProperty('fields')
+    expect(persisted.params).not.toHaveProperty('images')
+  })
+
   it('persists input when restart input restore is enabled', () => {
     const persisted = getPersistedState(persistedAppState({
       prompt: 'prompt',

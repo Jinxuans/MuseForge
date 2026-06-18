@@ -1,7 +1,7 @@
 import type { AppSettings, TaskRecord } from '../types'
 import { getActiveApiProfile } from '../lib/apiProfiles'
 import { backendAssetToStoredServerAsset, deleteCachedServerAsset, fetchBackendAssetAsDataUrl, getAssetPublicUrl, listBackendAssetsPage, type ListAssetsInput } from '../lib/backendAssets'
-import { backendTaskToTaskRecord, getTaskOutputAssets, listBackendTasksPage, type CreativeTaskDTO } from '../lib/backendTasks'
+import { backendTaskToTaskRecord, getTaskInputAssets, getTaskOutputAssets, listBackendTasksPage, type CreativeTaskDTO } from '../lib/backendTasks'
 import { mapServerTaskStatus } from '../lib/backendTaskStatus'
 import { deleteServerAsset, getAllServerAssets, putServerAsset, storeImage } from '../lib/db'
 import { getBackendCapabilitiesCached, mergeBackendTaskRecord } from '../store/tasks/backendTaskExecution'
@@ -38,8 +38,14 @@ export async function syncBackendTasksToStore(ctx: BackendSyncContext) {
 
   for (const serverTask of serverTasks) {
     const current = existingByServerId.get(serverTask.id)
+    const inputImages = await cacheServerTaskInputImages(serverTask, current)
     const outputImageIds = await cacheServerTaskOutputImages(serverTask, current?.outputImages ?? [])
-    const mapped = backendTaskToTaskRecord(serverTask, { outputImageIds, profile })
+    const mapped = backendTaskToTaskRecord(serverTask, {
+      inputImageIds: inputImages.inputImageIds,
+      maskImageId: inputImages.maskImageId,
+      outputImageIds,
+      profile,
+    })
     const merged = mergeBackendTaskRecord(current, mapped, outputImageIds)
     nextById.set(merged.id, merged)
   }
@@ -47,6 +53,37 @@ export async function syncBackendTasksToStore(ctx: BackendSyncContext) {
   const mergedTasks = Array.from(nextById.values()).sort((a, b) => b.createdAt - a.createdAt)
   ctx.setTasks(mergedTasks)
   await Promise.all(mergedTasks.map((task) => ctx.putTask(task)))
+}
+
+async function cacheServerTaskInputImages(serverTask: CreativeTaskDTO, current: TaskRecord | undefined) {
+  const shouldLoadInputImages = !current?.inputImageIds.length
+  const shouldLoadMask = !current?.maskImageId
+  if (!shouldLoadInputImages && !shouldLoadMask) {
+    return {
+      inputImageIds: current.inputImageIds,
+      maskImageId: current.maskImageId ?? null,
+    }
+  }
+
+  const inputImageIds: string[] = current?.inputImageIds ?? []
+  let maskImageId: string | null = current?.maskImageId ?? null
+  for (const asset of getTaskInputAssets(serverTask)) {
+    const url = getAssetPublicUrl(asset)
+    if (!url) continue
+    const isMask = asset.kind === 'mask'
+    if (isMask && !shouldLoadMask) continue
+    if (!isMask && !shouldLoadInputImages) continue
+    try {
+      const dataUrl = await fetchBackendAssetAsDataUrl(asset)
+      const imageId = await storeImage(dataUrl, isMask ? 'mask' : 'upload')
+      cacheImage(imageId, dataUrl)
+      if (isMask) maskImageId = imageId
+      else inputImageIds.push(imageId)
+    } catch {
+      // Input asset cache warmup is best-effort; task metadata still updates.
+    }
+  }
+  return { inputImageIds, maskImageId }
 }
 
 async function cacheServerTaskOutputImages(serverTask: CreativeTaskDTO, fallbackIds: string[]) {

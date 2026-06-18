@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_PARAMS } from '../types'
 import { createDefaultFalProfile, createDefaultOpenAIProfile, DEFAULT_SETTINGS, normalizeSettings } from './apiProfiles'
-import { getOutputImageLimitForSettings, normalizeParamsForSettings } from './paramCompatibility'
+import { getOutputImageLimitForSettings, normalizeParamsForSettings, pickTaskParams } from './paramCompatibility'
 
 describe('parameter compatibility', () => {
   it('limits OpenAI output count to 10', () => {
@@ -49,5 +49,47 @@ describe('parameter compatibility', () => {
 
     expect(normalizeParamsForSettings({ ...DEFAULT_PARAMS, size: 'auto' }, settings).size).toBe('1360x1024')
     expect(normalizeParamsForSettings({ ...DEFAULT_PARAMS, size: 'auto' }, settings, { hasInputImages: true }).size).toBe('auto')
+  })
+
+  it('projects public task params from polluted backend metadata', () => {
+    expect(pickTaskParams({
+      size: '1024x1536',
+      quality: 'high',
+      output_format: 'jpeg',
+      output_compression: '80',
+      moderation: 'low',
+      n: '2',
+      fields: { model: 'gpt-image-2' },
+      images: [{ storage_key: 'uploads/task/input_0.jpeg' }],
+      mask: { storage_key: 'uploads/task/mask.png' },
+    })).toEqual({
+      size: '1024x1536',
+      quality: 'high',
+      output_format: 'jpeg',
+      output_compression: 80,
+      moderation: 'low',
+      n: 2,
+    })
+  })
+
+  it('normalizes reused task params without preserving backend metadata', () => {
+    const openAIProfile = createDefaultOpenAIProfile({ apiKey: 'test-key' })
+    const settings = normalizeSettings({
+      ...DEFAULT_SETTINGS,
+      profiles: [openAIProfile],
+      activeProfileId: openAIProfile.id,
+    })
+
+    const normalized = normalizeParamsForSettings({
+      ...DEFAULT_PARAMS,
+      fields: { model: 'gpt-image-2' },
+      images: [{ storage_key: 'uploads/task/input_0.jpeg' }],
+      mask: { storage_key: 'uploads/task/mask.png' },
+    }, settings)
+
+    expect(normalized).toEqual(DEFAULT_PARAMS)
+    expect(normalized).not.toHaveProperty('fields')
+    expect(normalized).not.toHaveProperty('images')
+    expect(normalized).not.toHaveProperty('mask')
   })
 })
