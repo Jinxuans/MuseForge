@@ -74,10 +74,6 @@ export function createTaskExecutionActions({
       ? { taskId: task.customTaskId }
       : null
 
-    if (taskProvider !== 'fal' && !isAsyncCustomProviderTask(requestSettings, taskProvider, task.inputImageIds.length > 0)) {
-      scheduleOpenAIWatchdog(taskId, activeProfile.timeout, activeProfile)
-    }
-
     try {
       const backendCapabilities = await getBackendCapabilitiesCached()
       if (shouldUseBackendTaskExecution(activeProfile, task, backendCapabilities)) {
@@ -85,6 +81,9 @@ export function createTaskExecutionActions({
         return
       }
 
+      if (taskProvider !== 'fal' && !isAsyncCustomProviderTask(requestSettings, taskProvider, task.inputImageIds.length > 0)) {
+        scheduleOpenAIWatchdog(taskId, activeProfile.timeout, activeProfile)
+      }
       const requestResult = await runImageApiTaskRequest(createTaskExecutionContext(), taskId, task, requestSettings, customTaskInfo)
       const { result, maskDataUrl } = requestResult
       falRequestInfo = requestResult.falRequestInfo

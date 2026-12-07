@@ -227,7 +227,7 @@ export function isAsyncCustomProviderTask(settings: AppSettings, provider: strin
 export function markInterruptedOpenAIRunningTasks(tasks: TaskRecord[], now = Date.now()) {
   const interruptedTasks: TaskRecord[] = []
   const updatedTasks = tasks.map((task) => {
-    if (!isRunningOpenAITask(task) || task.customTaskId) return task
+    if (!isRunningOpenAITask(task) || task.customTaskId || task.serverTaskId) return task
 
     const updated: TaskRecord = {
       ...task,

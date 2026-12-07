@@ -193,8 +193,8 @@ export async function listBackendTasks(input: ListTasksInput = {}) {
   return result.items
 }
 
-export async function getBackendTask(id: string) {
-  const result = await backendRequest<{ task?: CreativeTaskDTO } | CreativeTaskDTO>(`/api/v1/tasks/${encodeURIComponent(id)}`)
+export async function getBackendTask(id: string, signal?: AbortSignal) {
+  const result = await backendRequest<{ task?: CreativeTaskDTO } | CreativeTaskDTO>(`/api/v1/tasks/${encodeURIComponent(id)}`, { signal })
   return 'task' in result && result.task ? result.task : result as CreativeTaskDTO
 }
 

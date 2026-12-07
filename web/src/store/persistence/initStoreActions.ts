@@ -46,6 +46,7 @@ type InitStoreDeps = {
   getState: () => InitStoreState
   putTask: (task: TaskRecord) => Promise<unknown>
   replaceStoredAgentConversations: (conversations: AppState['agentConversations']) => Promise<void>
+  resumeBackendTask: (task: TaskRecord) => void
   scheduleCustomRecovery: (taskId: string, delayMs?: number) => void
   scheduleFalRecovery: (taskId: string, delayMs?: number) => void
   setState: StoreSetState
@@ -59,6 +60,7 @@ export function createInitStoreAction({
   getState,
   putTask,
   replaceStoredAgentConversations,
+  resumeBackendTask,
   scheduleCustomRecovery,
   scheduleFalRecovery,
   setState,
@@ -104,6 +106,7 @@ export function createInitStoreAction({
       .map((task) => putTask(task)))
 
     getState().setTasks(tasks)
+    for (const task of tasks) resumeBackendTask(task)
     void backendSyncActions.syncBackendTasksToStore()
     void backendSyncActions.syncBackendAssetsToLocalCache()
     void cleanupExpiredTrashTasks()

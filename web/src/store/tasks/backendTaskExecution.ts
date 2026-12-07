@@ -1,6 +1,6 @@
 import type { ApiProfile, TaskRecord } from '../../types'
 import { getBackendCapabilities } from '../../lib/backendCapabilities'
-import { getTaskOutputAssets, serverTaskParams, type CreativeTaskDTO } from '../../lib/backendTasks'
+import { getTaskCompletedAt, getTaskOutputAssets, serverTaskParams, type CreativeTaskDTO } from '../../lib/backendTasks'
 import { getAssetPublicUrl } from '../../lib/backendAssets'
 import { getServerTaskErrorMessage, getServerTaskLastError, mapServerTaskStatus } from '../../lib/backendTaskStatus'
 
@@ -46,6 +46,7 @@ function createServerTaskStatusBasePatch(serverTask: CreativeTaskDTO): Partial<T
   return {
     serverTaskId: serverTask.id,
     serverTaskStatus: serverTask.status,
+    serverStatusUnreachable: false,
     status: serverStatus,
     error: serverStatus === 'done' ? null : getServerTaskErrorMessage(serverTask),
     lastError: getServerTaskLastError(serverTask),
@@ -75,6 +76,7 @@ export function mergeBackendTaskRecord(current: TaskRecord | undefined, mapped: 
     maskTargetImageId: current.maskTargetImageId ?? mapped.maskTargetImageId ?? null,
     maskImageId: current.maskImageId ?? mapped.maskImageId ?? null,
     outputImages: outputImageIds.length ? outputImageIds : current.outputImages,
+    revisedPromptByImage: outputImageIds.length ? mapped.revisedPromptByImage : current.revisedPromptByImage,
   }
 }
 
@@ -83,14 +85,14 @@ export function createBackendTaskOutputBasePatch(serverTask: CreativeTaskDTO, ta
   const serverOutputAssetIds = outputAssets.map((asset) => asset.id).filter(Boolean)
   const rawImageUrls = outputAssets.map(getAssetPublicUrl).filter(Boolean)
   const actualParams = serverTaskParams(serverTask)
-  const serverStatus = getServerTaskFrontendStatus(serverTask)
+  const finishedAt = getTaskCompletedAt(serverTask) ?? Date.now()
   return {
-    ...createServerTaskStatusBasePatch(serverTask),
+    ...getServerTaskStatusPatch(serverTask),
     serverOutputAssetIds,
     rawImageUrls: rawImageUrls.length ? rawImageUrls : undefined,
     actualParams,
-    finishedAt: serverStatus === 'done' ? Date.now() : task.finishedAt ?? null,
-    elapsed: serverStatus === 'done' ? Date.now() - task.createdAt : task.elapsed,
+    finishedAt,
+    elapsed: Math.max(0, finishedAt - task.createdAt),
     streamPartialImageIds: undefined,
   }
 }

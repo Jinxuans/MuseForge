@@ -16,6 +16,7 @@ type StoreInitActionDeps = {
   getState: () => AppState
   putTask: (task: TaskRecord) => Promise<unknown>
   replaceStoredAgentConversations: (conversations: AppState['agentConversations']) => Promise<void>
+  resumeBackendTask: (task: TaskRecord) => void
   scheduleCustomRecovery: (taskId: string, delayMs?: number) => void
   scheduleFalRecovery: (taskId: string, delayMs?: number) => void
   setState: StoreSetState

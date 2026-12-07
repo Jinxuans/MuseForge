@@ -57,20 +57,26 @@ type BackendSyncContextFactoryDeps = {
   deleteUnreferencedImageIds: BackendSyncContext['deleteUnreferencedImageIds']
   getState: () => AppState
   putTask: BackendSyncContext['putTask']
+  resumeTask: BackendSyncContext['resumeTask']
+  updateTask: BackendSyncContext['updateTask']
 }
 
 export function createBackendSyncContextFactory({
   deleteUnreferencedImageIds,
   getState,
   putTask,
+  resumeTask,
+  updateTask,
 }: BackendSyncContextFactoryDeps) {
   return function createBackendSyncContext(): BackendSyncContext {
     const state = getState()
     return {
       settings: state.settings,
-      tasks: state.tasks,
+      get tasks() { return getState().tasks },
       setTasks: state.setTasks,
       putTask,
+      resumeTask,
+      updateTask,
       deleteUnreferencedImageIds,
     }
   }

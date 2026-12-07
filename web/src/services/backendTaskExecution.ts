@@ -5,6 +5,7 @@ import {
   createBackendEditTask,
   createBackendGenerationTask,
   getAssetRevisedPrompt,
+  getTaskCompletedAt,
   getBackendTask,
   getTaskOutputAssets,
   serverTaskParams,
@@ -15,12 +16,95 @@ import {
   canCancelQueuedServerTask,
   createBackendTaskOutputBasePatch,
   createBackendTaskOutputImagesPatch,
-  getServerTaskErrorMessage,
   getServerTaskStatusPatch,
   SERVER_TASK_CANCELED_MESSAGE,
 } from '../store/tasks/backendTaskExecution'
-import { isBackendTaskDone, waitForBackendTaskCompletion } from './backendTaskPolling'
+import { waitForBackendTaskCompletion } from './backendTaskPolling'
+import { BackendApiError } from '../lib/backendClient'
+import { mapServerTaskStatus } from '../lib/backendTaskStatus'
 import type { TaskExecutionContext } from './taskExecutionContext'
+
+const trackedBackendTasks = new Map<string, Promise<void>>()
+
+export function isBackendTaskTracked(localTaskId: string) {
+  return trackedBackendTasks.has(localTaskId)
+}
+
+export function resumeBackendTask(ctx: TaskExecutionContext, task: TaskRecord) {
+  if (!task.serverTaskId || task.deletedAt) return
+  const wasPending = task.serverTaskStatus === 'queued' || task.serverTaskStatus === 'running'
+  if (task.status === 'running' || (task.status === 'error' && wasPending)) {
+    void trackBackendTask(ctx, task.id, task.serverTaskId)
+  }
+}
+
+function trackBackendTask(ctx: TaskExecutionContext, taskId: string, serverTaskId: string, initialTask?: Awaited<ReturnType<typeof getBackendTask>>) {
+  const existing = trackedBackendTasks.get(taskId)
+  if (existing) return existing
+  const run = followBackendTask(ctx, taskId, serverTaskId, initialTask).finally(() => trackedBackendTasks.delete(taskId))
+  trackedBackendTasks.set(taskId, run)
+  return run
+}
+
+async function followBackendTask(ctx: TaskExecutionContext, taskId: string, serverTaskId: string, initialTask?: Awaited<ReturnType<typeof getBackendTask>>) {
+  const getCurrentTask = () => ctx.getTask(taskId)
+  const shouldContinue = () => {
+    const current = getCurrentTask()
+    return Boolean(current && !current.deletedAt && current.serverTaskId === serverTaskId
+      && current.status !== 'done' && !['failed', 'canceled'].includes(current.serverTaskStatus ?? ''))
+  }
+
+  try {
+    const result = await waitForBackendTaskCompletion(serverTaskId, {
+      initialTask,
+      shouldContinue,
+      onPoll(serverTask) {
+        const current = getCurrentTask()
+        const patch = getServerTaskStatusPatch(serverTask)
+        if (!current || Object.entries(patch).every(([key, value]) => current[key as keyof TaskRecord] === value)
+          && current.finishedAt == null && current.elapsed == null) return
+        ctx.updateTask(taskId, { ...patch, finishedAt: null, elapsed: null })
+      },
+      onRetry() {
+        if (!getCurrentTask()?.serverStatusUnreachable) {
+          ctx.updateTask(taskId, { status: 'running', serverStatusUnreachable: true, finishedAt: null, elapsed: null, error: null })
+        }
+      },
+    })
+    const task = getCurrentTask()
+    if (!result || !task || !shouldContinue()) return
+    if (mapServerTaskStatus(result.status) !== 'done') {
+      const finishedAt = getTaskCompletedAt(result) ?? Date.now()
+      ctx.updateTask(taskId, {
+        ...getServerTaskStatusPatch(result),
+        finishedAt,
+        elapsed: Math.max(0, finishedAt - task.createdAt),
+      })
+      return
+    }
+
+    const { outputIds } = await saveBackendTaskOutputs(ctx, taskId, task, result)
+    if (!initialTask || getCurrentTask()?.deletedAt || !getCurrentTask()) return
+    const outputCount = outputIds.length || getTaskOutputAssets(result).length
+    ctx.showToast(`生成完成，共 ${outputCount} 张图片`, 'success')
+    ctx.notifyTaskCompletion('图像生成完成', `生成完成，共 ${outputCount} 张图片。`)
+  } catch (error) {
+    const task = getCurrentTask()
+    if (!task || !shouldContinue()) return
+    const finishedAt = Date.now()
+    const message = error instanceof BackendApiError && error.status === 404
+      ? '服务端找不到这条任务。'
+      : error instanceof Error ? error.message : String(error)
+    ctx.updateTask(taskId, {
+      status: 'error',
+      serverTaskStatus: undefined,
+      serverStatusUnreachable: false,
+      error: message,
+      finishedAt,
+      elapsed: Math.max(0, finishedAt - task.createdAt),
+    })
+  }
+}
 
 async function saveBackendTaskOutputs(
   ctx: TaskExecutionContext,
@@ -89,25 +173,10 @@ export async function executeBackendTask(
       })
     : await createBackendGenerationTask(generationInput)
 
-  ctx.updateTask(taskId, {
-    ...getServerTaskStatusPatch(serverTask),
-  })
-
-  const latest = await waitForBackendTaskCompletion(serverTask.id, {
-    initialTask: serverTask,
-    onPoll: (task) => ctx.updateTask(taskId, {
-      ...getServerTaskStatusPatch(task),
-    }),
-  })
-
-  if (!isBackendTaskDone(latest)) {
-    throw new Error(getServerTaskErrorMessage(latest) ?? '后端任务失败')
-  }
-
-  const { outputIds } = await saveBackendTaskOutputs(ctx, taskId, task, latest)
-  const outputCount = outputIds.length || getTaskOutputAssets(latest).length
-  ctx.showToast(`生成完成，共 ${outputCount} 张图片`, 'success')
-  ctx.notifyTaskCompletion('图像生成完成', `生成完成，共 ${outputCount} 张图片。`)
+  ctx.updateTask(taskId, mapServerTaskStatus(serverTask.status) === 'running'
+    ? getServerTaskStatusPatch(serverTask)
+    : { serverTaskId: serverTask.id })
+  await trackBackendTask(ctx, taskId, serverTask.id, serverTask)
 }
 
 export async function cancelQueuedBackendTask(ctx: TaskExecutionContext, task: TaskRecord) {
@@ -124,12 +193,7 @@ export async function cancelQueuedBackendTask(ctx: TaskExecutionContext, task: T
   try {
     const result = await cancelBackendTask(current.serverTaskId)
     if (!result.canceled) {
-      try {
-        const latest = await getBackendTask(current.serverTaskId)
-        ctx.updateTask(current.id, getServerTaskStatusPatch(latest))
-      } catch {
-        // 状态刷新失败不影响取消结果提示。
-      }
+      resumeBackendTask(ctx, current)
       ctx.showToast('任务已开始执行，无法取消排队', 'info')
       return false
     }
@@ -137,6 +201,7 @@ export async function cancelQueuedBackendTask(ctx: TaskExecutionContext, task: T
     const now = Date.now()
     ctx.updateTask(current.id, {
       serverTaskStatus: 'canceled',
+      serverStatusUnreachable: false,
       status: 'error',
       error: SERVER_TASK_CANCELED_MESSAGE,
       lastError: null,

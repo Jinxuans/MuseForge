@@ -53,7 +53,7 @@ export default function TaskThumbnailPanel({
         </>
       )}
       {task.status === 'running' && (!streamPreviewSrc || !streamPreviewLoaded) && (
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col items-center gap-2" role="status">
           <svg
             className={`w-8 h-8 ${isServerQueued ? 'text-yellow-400' : 'text-blue-400 animate-spin'}`}
             fill="none"
@@ -73,7 +73,7 @@ export default function TaskThumbnailPanel({
               d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
             />
           </svg>
-          <span className="text-xs text-gray-400 dark:text-gray-500">{isServerQueued ? '排队中...' : '生成中...'}</span>
+          <span className="text-xs text-gray-400 dark:text-gray-500">{task.serverStatusUnreachable ? '连接中断，正在重连…' : isServerQueued ? '排队中...' : '生成中...'}</span>
         </div>
       )}
       {task.status === 'error' && isFalReconnecting && (

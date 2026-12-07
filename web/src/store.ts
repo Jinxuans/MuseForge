@@ -27,6 +27,7 @@ import { createStoreTaskActions } from './store/orchestration/taskActions'
 import { createStoreTaskCleanupActions } from './store/orchestration/taskCleanupActions'
 import { createTaskStoreUpdates } from './store/orchestration/taskStoreUpdates'
 import type { ExportOptions } from './services/dataPortability'
+import { resumeBackendTask } from './services/backendTaskExecution'
 import type { AppState, SettingsTab } from './store/appState'
 import { migratePersistedState } from './store/persistence/persistedState'
 import { UNCATEGORIZED_CATEGORY_ID } from './lib/categories'
@@ -172,7 +173,11 @@ export const retryTask = taskActions.retryTask
 export const reuseConfig = taskActions.reuseConfig
 export const editOutputs = taskActions.editOutputs
 
+const resumeStoredBackendTask = (task: TaskRecord) => resumeBackendTask(createTaskExecutionContext(), task)
+
 const backendSyncActions = createStoreBackendSyncActions({
+  resumeTask: resumeStoredBackendTask,
+  updateTask: updateTaskInStore,
   deleteUnreferencedImageIds,
   getState: () => useStore.getState(),
   putTask,
@@ -189,6 +194,7 @@ export const cleanupExpiredTrashTasks = taskCleanupActions.cleanupExpiredTrashTa
 export const showCodexCliPrompt = taskActions.showCodexCliPrompt
 
 export const initStore = createStoreInitAction({
+  resumeBackendTask: resumeStoredBackendTask,
   backendSyncActions,
   cleanupExpiredTrashTasks,
   finalizeAgentConversationPersistence,

@@ -113,6 +113,7 @@ export interface TaskRecord {
   serverTaskId?: string
   /** 服务端异步任务状态快照，用于区分 queued/running/canceled 等后端状态 */
   serverTaskStatus?: string
+  serverStatusUnreachable?: boolean
   /** 服务端输出资产 ID 列表 */
   serverOutputAssetIds?: string[]
   /** 服务端任务重试信息 */
