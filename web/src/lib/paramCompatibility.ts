@@ -48,6 +48,7 @@ export function pickTaskParams(params: RawTaskParams): Partial<TaskParams> {
   if (isModeration(params.moderation)) picked.moderation = params.moderation
   const n = numberValue(params.n)
   if (n !== undefined) picked.n = n
+  if (typeof params.transparent_output === 'boolean') picked.transparent_output = params.transparent_output
   return picked
 }
 
@@ -85,10 +86,13 @@ export function normalizeParamsForSettings(
     if (nextParams.quality === 'auto') nextParams.quality = 'high'
     nextParams.moderation = DEFAULT_PARAMS.moderation
     nextParams.output_compression = DEFAULT_PARAMS.output_compression
+    nextParams.transparent_output = false
   }
 
   if (nextParams.output_format === 'png') {
     nextParams.output_compression = DEFAULT_PARAMS.output_compression
+  } else {
+    nextParams.transparent_output = false
   }
 
   return nextParams

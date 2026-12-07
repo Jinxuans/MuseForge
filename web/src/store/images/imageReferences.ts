@@ -37,6 +37,7 @@ export function addTaskReferencedImageIds(target: Set<string>, task: TaskRecord)
   for (const id of task.inputImageIds || []) target.add(id)
   if (task.maskImageId) target.add(task.maskImageId)
   for (const id of task.outputImages || []) target.add(id)
+  for (const id of task.transparentOriginalImages || []) target.add(id)
   for (const id of task.streamPartialImageIds || []) target.add(id)
 }
 
@@ -47,6 +48,7 @@ export function isImageReferencedByState(state: ImageReferenceState, imageId: st
   if (state.tasks.some((task) =>
     task.inputImageIds.includes(imageId) ||
     task.outputImages.includes(imageId) ||
+    task.transparentOriginalImages?.includes(imageId) ||
     task.streamPartialImageIds?.includes(imageId) ||
     task.maskTargetImageId === imageId ||
     task.maskImageId === imageId

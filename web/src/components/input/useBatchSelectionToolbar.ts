@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { UNCATEGORIZED_CATEGORY_ID } from '../../lib/categories'
 import { downloadImageEntriesAsZip, downloadImageIds, formatExportFileTime, getTaskOutputImageZipEntries } from '../../lib/downloadImages'
 import { moveTasksToTrash, removeMultipleTasks, restoreTasksFromTrash, updateTaskInStore, useStore } from '../../store'
+import { taskMatchesFilterStatus, taskMatchesSearchQuery } from '../../store/tasks/taskDomain'
 
 export function useBatchSelectionToolbar() {
   const selectedTaskIds = useStore((s) => s.selectedTaskIds)
@@ -21,7 +22,6 @@ export function useBatchSelectionToolbar() {
 
   const filteredTasks = useMemo(() => {
     const sorted = [...tasks].sort((a, b) => b.createdAt - a.createdAt)
-    const q = searchQuery.trim().toLowerCase()
 
     return sorted.filter((task) => {
       if (filterFavorite && !task.isFavorite) return false
@@ -32,13 +32,8 @@ export function useBatchSelectionToolbar() {
       }
       if (activeCategoryId === UNCATEGORIZED_CATEGORY_ID && task.categoryId) return false
       if (activeCategoryId !== 'all' && activeCategoryId !== UNCATEGORIZED_CATEGORY_ID && task.categoryId !== activeCategoryId) return false
-      const matchStatus = filterStatus === 'all' || task.status === filterStatus
-      if (!matchStatus) return false
-
-      if (!q) return true
-      const prompt = (task.prompt || '').toLowerCase()
-      const paramStr = JSON.stringify(task.params).toLowerCase()
-      return prompt.includes(q) || paramStr.includes(q)
+      if (!taskMatchesFilterStatus(task, filterStatus)) return false
+      return taskMatchesSearchQuery(task, searchQuery)
     })
   }, [activeCategoryId, filterFavorite, filterStatus, searchQuery, taskView, tasks])
 

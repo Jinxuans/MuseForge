@@ -124,6 +124,7 @@ export function createAgentMessageActions({
     const normalizedParams = {
       ...normalizeParamsForSettings(params, requestSettings, { hasInputImages: inputImageIds.length > 0 }),
       n: DEFAULT_PARAMS.n,
+      transparent_output: false,
     }
     const round: AgentRound = {
       id: roundId,
@@ -216,6 +217,7 @@ export function createAgentMessageActions({
     const normalizedParams = {
       ...normalizeParamsForSettings(params, requestSettings, { hasInputImages: inputImageIds.length > 0 }),
       n: DEFAULT_PARAMS.n,
+      transparent_output: false,
     }
     const now = Date.now()
     if (sourceRound.status === 'error') {

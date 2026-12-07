@@ -1,5 +1,6 @@
-import { emptyTrash, useStore, type AppState } from '../store'
+import { clearFailedTasks, emptyTrash, useStore, type AppState } from '../store'
 import { UNCATEGORIZED_CATEGORY_ID } from '../lib/categories'
+import { taskMatchesFilterStatus } from '../store/tasks/taskDomain'
 import Select from '../shared/ui/Select'
 import { ChevronLeftIcon, FavoriteIcon, FolderIcon, SearchIcon } from '../shared/ui/icons'
 
@@ -22,6 +23,7 @@ export default function SearchBar() {
   const renameCategory = useStore((s) => s.renameCategory)
   const deleteCategory = useStore((s) => s.deleteCategory)
   const tasks = useStore((s) => s.tasks)
+  const setConfirmDialog = useStore((s) => s.setConfirmDialog)
 
   const handleAddCategory = () => {
     const name = window.prompt('新分类名称')
@@ -30,6 +32,7 @@ export default function SearchBar() {
   }
   const activeCategory = categories.find((category) => category.id === activeCategoryId)
   const trashCount = tasks.filter((task) => task.deletedAt).length
+  const failedCount = tasks.filter((task) => !task.deletedAt && taskMatchesFilterStatus(task, 'error')).length
   const inCollectionOverview = filterFavorite && !activeFavoriteCollectionId
   const handleFavoriteClick = () => {
     if (activeFavoriteCollectionId) {
@@ -103,6 +106,24 @@ export default function SearchBar() {
             className="rounded-xl border border-red-200 bg-white px-3 py-2 text-sm text-red-500 transition hover:bg-red-50 dark:border-red-500/20 dark:bg-gray-900 dark:hover:bg-red-500/10"
           >
             清空回收站
+          </button>
+        )}
+        {taskView === 'gallery' && filterStatus === 'error' && failedCount > 0 && (
+          <button
+            onClick={() => {
+              setConfirmDialog({
+                title: '清除失败记录',
+                message: `确定要清除当前画廊中的 ${failedCount} 条失败记录吗？完全失败的任务会被删除，部分失败任务只会清除失败标记。`,
+                confirmText: '清除失败',
+                tone: 'warning',
+                action: () => {
+                  void clearFailedTasks()
+                },
+              })
+            }}
+            className="rounded-xl border border-red-200 bg-white px-3 py-2 text-sm text-red-500 transition hover:bg-red-50 dark:border-red-500/20 dark:bg-gray-900 dark:hover:bg-red-500/10"
+          >
+            清除失败
           </button>
         )}
       </div>

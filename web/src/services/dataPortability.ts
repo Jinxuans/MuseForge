@@ -58,6 +58,7 @@ export async function createExportDataZip(ctx: DataExportContext, options: Expor
         ...(task.inputImageIds || []),
         ...(task.maskImageId ? [task.maskImageId] : []),
         ...(task.outputImages || []),
+        ...(task.transparentOriginalImages || []),
         ...(task.streamPartialImageIds || []),
       ]) {
         const prev = imageCreatedAtFallback.get(id)

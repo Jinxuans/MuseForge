@@ -188,6 +188,7 @@ export const moveTasksToTrash = taskCleanupActions.moveTasksToTrash
 export const restoreTasksFromTrash = taskCleanupActions.restoreTasksFromTrash
 export const removeMultipleTasks = taskCleanupActions.removeMultipleTasks
 export const removeTask = taskCleanupActions.removeTask
+export const clearFailedTasks = taskCleanupActions.clearFailedTasks
 export const emptyTrash = taskCleanupActions.emptyTrash
 export const cleanupExpiredTrashTasks = taskCleanupActions.cleanupExpiredTrashTasks
 

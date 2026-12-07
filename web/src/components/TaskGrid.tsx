@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, useEffect } from 'react'
 import { ALL_FAVORITES_COLLECTION_ID, getTaskFavoriteCollectionIds, useStore, reuseConfig, editOutputs, moveTasksToTrash, removeTask } from '../store'
 import { UNCATEGORIZED_CATEGORY_ID } from '../lib/categories'
+import { taskMatchesFilterStatus, taskMatchesSearchQuery } from '../store/tasks/taskDomain'
 import TaskCard from './TaskCard'
 
 export default function TaskGrid() {
@@ -34,7 +35,6 @@ export default function TaskGrid() {
 
   const filteredTasks = useMemo(() => {
     const sorted = [...tasks].sort((a, b) => b.createdAt - a.createdAt)
-    const q = searchQuery.trim().toLowerCase()
     
     return sorted.filter((t) => {
       if (filterFavorite) {
@@ -48,13 +48,8 @@ export default function TaskGrid() {
       }
       if (activeCategoryId === UNCATEGORIZED_CATEGORY_ID && t.categoryId) return false
       if (activeCategoryId !== 'all' && activeCategoryId !== UNCATEGORIZED_CATEGORY_ID && t.categoryId !== activeCategoryId) return false
-      const matchStatus = filterStatus === 'all' || t.status === filterStatus
-      if (!matchStatus) return false
-      
-      if (!q) return true
-      const prompt = (t.prompt || '').toLowerCase()
-      const paramStr = JSON.stringify(t.params).toLowerCase()
-      return prompt.includes(q) || paramStr.includes(q)
+      if (!taskMatchesFilterStatus(t, filterStatus)) return false
+      return taskMatchesSearchQuery(t, searchQuery)
     })
   }, [tasks, searchQuery, filterStatus, filterFavorite, activeFavoriteCollectionId, taskView, activeCategoryId])
 

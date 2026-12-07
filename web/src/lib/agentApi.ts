@@ -54,11 +54,19 @@ const AGENT_IMAGE_INSTRUCTIONS = [
   'Resolve user mentions ("the first image") to the matching id. Only use existing ids in image_generation prompts and generate_image_batch prompts.',
 ].join('\n')
 
+const AGENT_MATH_FORMATTING_INSTRUCTIONS = [
+  '## Math formatting',
+  '- When a response contains mathematical formulas, output them using Markdown math delimiters supported by this app.',
+  '- Use `$...$` for inline formulas.',
+  '- Use block math with opening and closing `$$` on their own lines for display formulas.',
+  '- Do not use LaTeX delimiters like `\\(...\\)` or `\\[...\\]` in visible assistant text.',
+].join('\n')
+
 function createAgentInstructions(settings: AppSettings) {
   const maxToolRounds = Number.isFinite(settings.agentMaxToolRounds)
     ? Math.max(1, Math.trunc(settings.agentMaxToolRounds))
     : DEFAULT_AGENT_MAX_TOOL_ROUNDS
-  return [
+  const instructions = [
     AGENT_IMAGE_INSTRUCTIONS,
     '',
     '## Tool policy',
@@ -66,7 +74,11 @@ function createAgentInstructions(settings: AppSettings) {
     '- Call continue_generation ONLY when you have generated a prerequisite image and need another round to generate dependent images. Do NOT call it when the task is complete.',
     '- When web_search is available, use it only when current external information would improve the answer or the user asks for research/news/facts.',
     '- When the requested task is complete, stop calling tools and provide the final response.',
-  ].join('\n')
+  ]
+
+  if (settings.agentMathFormattingPrompt) instructions.push('', AGENT_MATH_FORMATTING_INSTRUCTIONS)
+
+  return instructions.join('\n')
 }
 
 const AGENT_TITLE_INSTRUCTIONS = [

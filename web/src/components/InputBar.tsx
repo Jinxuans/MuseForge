@@ -294,6 +294,10 @@ export default function InputBar() {
       sizeHint={paramControls.sizeHint}
       qualityHint={paramControls.qualityHint}
       compressionHint={paramControls.compressionHint}
+      showTransparentOutputControl={paramControls.showTransparentOutputControl}
+      transparentOutputAvailable={paramControls.transparentOutputAvailable}
+      transparentOutputEnabled={paramControls.transparentOutputEnabled}
+      transparentOutputHint={paramControls.transparentOutputHint}
       moderationHint={paramControls.moderationHint}
       nLimitHint={paramControls.nLimitHint}
       setShowSizePicker={setShowSizePicker}
