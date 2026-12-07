@@ -4,6 +4,7 @@ import type { StoredServerAsset } from '../types'
 import { blobToDataUrl, fetchImageUrlAsDataUrl, isDataUrl } from './imageApiShared'
 
 const SERVER_ASSET_CACHE_NAME = 'museforge-server-assets-v1'
+const pendingServerAssetDownloads = new Map<string, Promise<string>>()
 
 export { getAssetCreatedAt, getAssetPublicUrl, getAssetTaskId } from './backendAssetDto'
 
@@ -57,11 +58,6 @@ function resolveAssetUrl(pathOrUrl: string): URL | null {
   }
 }
 
-function shouldCacheServerAssetUrl(pathOrUrl: string): boolean {
-  const url = resolveAssetUrl(pathOrUrl)
-  return Boolean(url && url.origin === window.location.origin && url.pathname.startsWith('/files/'))
-}
-
 async function putServerAssetResponseInCache(url: URL, response: Response) {
   if (!('caches' in globalThis)) return
   try {
@@ -107,11 +103,23 @@ export async function fetchBackendAssetAsDataUrl(asset: AssetDTO): Promise<strin
   const fallbackMime = asset.mime || 'image/png'
   if (!publicUrl) throw new Error('服务端资产缺少访问地址')
   if (isDataUrl(publicUrl)) return publicUrl
-  if (!shouldCacheServerAssetUrl(publicUrl)) return fetchImageUrlAsDataUrl(publicUrl, fallbackMime)
 
   const resolvedUrl = resolveAssetUrl(publicUrl)
-  if (!resolvedUrl) return fetchImageUrlAsDataUrl(publicUrl, fallbackMime)
+  if (!resolvedUrl || resolvedUrl.origin !== window.location.origin || !resolvedUrl.pathname.startsWith('/files/')) {
+    return fetchImageUrlAsDataUrl(publicUrl, fallbackMime)
+  }
 
+  const pending = pendingServerAssetDownloads.get(resolvedUrl.href)
+  if (pending) return pending
+
+  const download = downloadServerAsset(resolvedUrl, fallbackMime).finally(() => {
+    pendingServerAssetDownloads.delete(resolvedUrl.href)
+  })
+  pendingServerAssetDownloads.set(resolvedUrl.href, download)
+  return download
+}
+
+async function downloadServerAsset(resolvedUrl: URL, fallbackMime: string): Promise<string> {
   const cachedResponse = await getCachedServerAssetResponse(resolvedUrl)
   if (cachedResponse?.ok) return blobToDataUrl(await cachedResponse.blob(), cachedResponse.headers.get('content-type') || fallbackMime)
 

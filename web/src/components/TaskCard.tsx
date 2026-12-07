@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import type { TaskRecord } from '../types'
-import { canCancelQueuedServerTask, useStore, ensureImageThumbnailCached, subscribeImageThumbnail } from '../store'
+import { canCancelQueuedServerTask, useStore, ensureImageCached, ensureImageThumbnailCached, subscribeImageThumbnail } from '../store'
 import { formatImageRatio } from '../lib/size'
 import { isAgentTaskPromptPending } from '../lib/taskPromptDisplay'
 import TaskActionStrip from './taskCard/TaskActionStrip'
@@ -27,9 +27,18 @@ export default function TaskCard({
   isSelected,
   disableSwipe,
 }: Props) {
-  const [thumbSrc, setThumbSrc] = useState<string>('')
-  const [coverRatio, setCoverRatio] = useState<string>('')
-  const [coverSize, setCoverSize] = useState<string>('')
+  const [localCover, setLocalCover] = useState<{
+    imageId: string
+    dataUrl?: string
+    width?: number
+    height?: number
+  }>()
+  const [failedLocalCover, setFailedLocalCover] = useState<string>()
+  const [remoteCoverRequest, setRemoteCoverRequest] = useState<{
+    url: string
+    src?: string
+    failed?: boolean
+  }>()
   const [now, setNow] = useState(Date.now())
   const [isSwiping, setIsSwiping] = useState(false)
   const [swipeStartedSelected, setSwipeStartedSelected] = useState(false)
@@ -206,46 +215,75 @@ export default function TaskCard({
     return () => clearInterval(id)
   }, [task.customRecoverable, task.falRecoverable, task.status])
 
-  // 加载缩略图
+  const coverImageId = task.outputImages?.[0]
+  const serverCoverUrl = task.serverOutputAssetIds?.length ? task.rawImageUrls?.[0] : undefined
+
   useEffect(() => {
-    setCoverRatio('')
-    setCoverSize('')
-    setThumbSrc('')
+    if (!coverImageId) return
 
     let cancelled = false
-    const imageId = task.outputImages?.[0]
-    const serverCoverUrl = task.serverOutputAssetIds?.length ? task.rawImageUrls?.[0] : ''
-    let unsubscribe: (() => void) | undefined
-
-    if (serverCoverUrl) {
-      setThumbSrc(serverCoverUrl)
-    }
-
+    let hasThumbnail = false
     const applyThumbnail = (thumbnail: { dataUrl: string; width?: number; height?: number }) => {
       if (cancelled) return
-      if (serverCoverUrl) return
-      setThumbSrc(thumbnail.dataUrl)
-      if (thumbnail.width && thumbnail.height) {
-        setCoverRatio(formatImageRatio(thumbnail.width, thumbnail.height))
-        setCoverSize(`${thumbnail.width}×${thumbnail.height}`)
-      }
+      hasThumbnail = true
+      setLocalCover({ imageId: coverImageId, ...thumbnail })
     }
 
-    if (imageId && !serverCoverUrl) {
-      unsubscribe = subscribeImageThumbnail(imageId, applyThumbnail)
-      ensureImageThumbnailCached(imageId).then((thumbnail) => {
-        if (cancelled || !thumbnail) return
+    const unsubscribe = subscribeImageThumbnail(coverImageId, applyThumbnail)
+    async function loadLocalCover(imageId: string) {
+      const thumbnail = await ensureImageThumbnailCached(imageId).catch(() => undefined)
+      if (cancelled || hasThumbnail) return
+      if (thumbnail) {
         applyThumbnail(thumbnail)
-      }).catch(() => {
-        if (!cancelled) setThumbSrc('')
-      })
+        return
+      }
+
+      const dataUrl = await ensureImageCached(imageId).catch(() => undefined)
+      if (!cancelled && !hasThumbnail) setLocalCover({ imageId, dataUrl })
     }
 
+    void loadLocalCover(coverImageId)
     return () => {
       cancelled = true
-      unsubscribe?.()
+      unsubscribe()
     }
-  }, [task.outputImages, task.rawImageUrls, task.serverOutputAssetIds])
+  }, [coverImageId])
+
+  const currentLocalCover = localCover?.imageId === coverImageId ? localCover : undefined
+  const localCoverSrc = currentLocalCover?.dataUrl
+  const useLocalCover = Boolean(localCoverSrc && localCoverSrc !== failedLocalCover)
+  const remoteRequest = remoteCoverRequest?.url === serverCoverUrl ? remoteCoverRequest : undefined
+  const canShowRemoteCover = (!coverImageId || currentLocalCover) && !remoteRequest?.failed
+  const remoteCoverSrc = canShowRemoteCover ? remoteRequest?.src ?? serverCoverUrl : undefined
+  const thumbSrc = useLocalCover ? localCoverSrc : remoteCoverSrc
+
+  const coverWidth = useLocalCover ? currentLocalCover?.width : undefined
+  const coverHeight = useLocalCover ? currentLocalCover?.height : undefined
+  const coverRatio = coverWidth && coverHeight ? formatImageRatio(coverWidth, coverHeight) : ''
+  const coverSize = coverWidth && coverHeight ? [coverWidth, coverHeight].join('×') : ''
+
+  const handleThumbnailError = () => {
+    if (useLocalCover) {
+      setFailedLocalCover(localCoverSrc)
+    } else if (serverCoverUrl) {
+      setRemoteCoverRequest({ ...remoteRequest, url: serverCoverUrl, failed: true })
+    }
+  }
+
+  const retryThumbnail = () => {
+    if (!serverCoverUrl) return
+    let src = serverCoverUrl
+    try {
+      const retryUrl = new URL(serverCoverUrl, window.location.origin)
+      if (retryUrl.origin === window.location.origin && retryUrl.pathname.startsWith('/files/')) {
+        retryUrl.searchParams.set('thumbnail_retry', String(Date.now()))
+        src = retryUrl.href
+      }
+    } catch {
+      // Retry the original URL if it cannot be resolved here.
+    }
+    setRemoteCoverRequest({ url: serverCoverUrl, src })
+  }
 
   const duration = formatTaskDuration(task, now)
   const showSwipeAction = swipeActionActive
@@ -339,6 +377,8 @@ export default function TaskCard({
         <TaskThumbnailPanel
           task={task}
           thumbSrc={thumbSrc}
+          onThumbnailError={handleThumbnailError}
+          onRetryThumbnail={remoteRequest?.failed ? retryThumbnail : undefined}
           streamPreviewSrc={streamPreviewSrc}
           streamPreviewLoaded={streamPreviewLoaded}
           setStreamPreviewLoaded={setStreamPreviewLoaded}

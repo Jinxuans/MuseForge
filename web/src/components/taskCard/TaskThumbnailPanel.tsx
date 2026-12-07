@@ -3,7 +3,9 @@ import type { TaskRecord } from '../../types'
 
 interface TaskThumbnailPanelProps {
   task: TaskRecord
-  thumbSrc: string
+  thumbSrc?: string
+  onThumbnailError: () => void
+  onRetryThumbnail?: () => void
   streamPreviewSrc: string
   streamPreviewLoaded: boolean
   setStreamPreviewLoaded: Dispatch<SetStateAction<boolean>>
@@ -19,6 +21,8 @@ interface TaskThumbnailPanelProps {
 export default function TaskThumbnailPanel({
   task,
   thumbSrc,
+  onThumbnailError,
+  onRetryThumbnail,
   streamPreviewSrc,
   streamPreviewLoaded,
   setStreamPreviewLoaded,
@@ -115,7 +119,9 @@ export default function TaskThumbnailPanel({
       {task.status === 'done' && thumbSrc && (
         <>
           <img
+            key={thumbSrc}
             src={thumbSrc}
+            onError={onThumbnailError}
             data-image-id={task.outputImages[0]}
             data-output-image-ids={task.outputImages.join(',')}
             className="saveable-image w-full h-full object-cover"
@@ -129,7 +135,19 @@ export default function TaskThumbnailPanel({
           )}
         </>
       )}
-      {task.status === 'done' && !thumbSrc && (
+      {task.status === 'done' && !thumbSrc && onRetryThumbnail && (
+        <button
+          type="button"
+          className="rounded px-2 py-1 text-xs text-gray-600 hover:bg-gray-200 focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-gray-300 dark:hover:bg-white/10"
+          onClick={(event) => {
+            event.stopPropagation()
+            onRetryThumbnail()
+          }}
+        >
+          图片加载失败，重试
+        </button>
+      )}
+      {task.status === 'done' && !thumbSrc && !onRetryThumbnail && (
         <svg
           className="w-8 h-8 text-gray-300"
           fill="none"
